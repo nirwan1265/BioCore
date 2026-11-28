@@ -237,7 +237,8 @@ server <- function(input, output, session) {
   })
   output$sim_params <- renderDT({ p <- sim_param_table(rv$dir); req(p)
     datatable(p, rownames = FALSE, options = list(pageLength = 25, scrollX = TRUE, dom = "ftip")) |>
-      formatStyle("status", backgroundColor = styleEqual(c("used", "available"), c("#e8f3ec", "#f4f4f4"))) })
+      formatStyle("status", backgroundColor = styleEqual(c("used", "available"), c("#e8f3ec", "#f4f4f4"))) |>
+      formatStyle("set_from", backgroundColor = styleEqual(c("default"), c("#fff7e0"))) })
 
   # ---- Analyze tab ----
   output$ana_ui <- renderUI({
@@ -248,6 +249,10 @@ server <- function(input, output, session) {
       card(card_header("Did Bioana recover what Simitall planted?"), tableOutput("rec_summary")),
       lapply(fids, function(id) card(card_header(paste("Every feature:", id)), plotOutput(paste0("fp_", id), height = "400px"))),
       if (!is.null(recovery_plot(rv$res, rv$dir))) card(card_header("Planted vs estimated effects"), plotOutput("rec_plot", height = "380px")),
+      lapply(Filter(function(id) !is.null(analysis_param_table(rv$res, id)), names(rv$res$summary$analyses)), function(id)
+        card(card_header(paste("How Bioana analysed it:", id)),
+             div(class = "text-muted small mb-2", "Every analysis choice, where it came from, and the alternatives (pass them as params to bioana_analyze)."),
+             DTOutput(paste0("ap_", id)))),
       lapply(names(rt), function(id) card(card_header(paste("Recovery table:", id)), DTOutput(paste0("rec_", id)))),
       lapply(names(rv$res$results), function(id) if (is.data.frame(rv$res$results[[id]])) card(card_header(paste("Results:", id)), DTOutput(paste0("res_", id)))))
   })
@@ -257,6 +262,8 @@ server <- function(input, output, session) {
     req(rv$res)
     rt <- recovery_table(rv$res, rv$dir)
     for (id in names(rt)) local({ i <- id; output[[paste0("rec_", i)]] <- renderDT(dt(rt[[i]])) })
+    for (id in names(rv$res$summary$analyses)) local({ i <- id; a <- analysis_param_table(rv$res, i)
+      if (!is.null(a)) output[[paste0("ap_", i)]] <- renderDT(datatable(a, rownames = FALSE, options = list(dom = "t", pageLength = 50, scrollX = TRUE))) })
     for (id in names(rv$res$results)) local({
       i <- id
       output[[paste0("fp_", i)]] <- renderPlot(feature_plot(rv$res, rv$dir, i), res = 96)

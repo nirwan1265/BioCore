@@ -121,15 +121,31 @@ read_long_counts <- function(d, ds) {
   x
 }
 
+mreads <- function(x) if (is.null(x)) "?" else paste0(format(round(as.numeric(x) / 1e6, 1), nsmall = 1), " M")
+
+# the sim_truth.json assay record that wrote this data set
+assay_record <- function(d, ds) {
+  tr <- read_json_list(file.path(d, "sim_truth.json"))
+  a <- tr$assays %||% list()
+  k <- names(a)[names(a) == ds$id | sub("^assay_", "", names(a)) == ds$id | names(a) == ds$assay]
+  if (length(k)) a[[k[1]]] else list()
+}
+
 dataset_lines <- function(d, ds) {
   out <- sprintf("%s: %s (%s)", ds$id, ds$assay %||% "", ds$data_type %||% "")
   out <- c(out, paste0("  files: ", paste(unlist(ds$files), collapse = ", ")))
   x <- read_long_counts(d, ds)
   if (!is.null(x) && all(c("feature_id", "library_id") %in% names(x)))
     out <- c(out, sprintf("  %d features x %d libraries", length(unique(x$feature_id)), length(unique(x$library_id))))
+  dp <- assay_record(d, ds)$depth
+  if (!is.null(dp$simulated))
+    out <- c(out, sprintf("  depth: simulated %s %s; real %s studies of %s: median %s (middle half %s to %s, %s designs), so scaled x%s for speed",
+                          format(dp$simulated, big.mark = ","), dp$simulated_unit %||% "reads per library", dp$technique %||% "", dp$organism %||% "",
+                          mreads(dp$real_median_reads_per_library), mreads(dp$real_iqr_reads[[1]]), mreads(dp$real_iqr_reads[[2]]),
+                          dp$real_n_designs %||% "?", dp$scale_factor %||% "?"))
   t <- read_truth(d, ds)
   if (!is.null(t) && nrow(t))
-    out <- c(out, sprintf("  planted: %d features change with %s (true log2 effects %s to %s)", length(unique(t$feature_id)), ds$truth$term %||% "the treatment",
+    out <- c(out, sprintf("  planted: %d features change with %s (true log2 effects %s to %s)", length(unique(t$feature_id)), rename_terms(ds$truth$term %||% "the treatment", term_names(d)),
                           fmt_num(min(t$effect), 2), fmt_num(max(t$effect), 2)))
   out
 }
@@ -159,35 +175,28 @@ qc_table <- function(d, ds) {
 
 sim_param_table <- function(d) {
   tr <- read_json_list(file.path(d, "sim_truth.json"))
-  reg_f <- system.file("suite", "simulator_parameters.tsv", package = "simitall")
-  reg <- if (nzchar(reg_f)) utils::read.delim(reg_f, check.names = FALSE, quote = "") else NULL
   rows <- list()
-  add <- function(sim, p, v, src, note, used) rows[[length(rows) + 1]] <<- data.frame(simulator = sim, parameter = p, value = v, status = used, source = src, note = note, stringsAsFactors = FALSE)
-  used <- character()
-  # the outcome: values Simitall assumed (text) and the effects it planted
-  for (k in names(tr$assumptions %||% list())) add("suite_outcome", k, "", paste(unlist(tr$assumptions[[k]]), collapse = "; "), "", "used")
+  add <- function(...) rows[[length(rows) + 1]] <<- data.frame(..., stringsAsFactors = FALSE)
+  for (k in names(tr$assumptions %||% list()))
+    add(simulator = "outcome", parameter = k, value = "", unit = "", status = "used", set_from = paste(unlist(tr$assumptions[[k]]), collapse = "; "),
+        typical_range = "", literature = "", what_to_ask = "")
   for (a in tr$assays %||% list()) {
     sim <- a$simulator %||% ""
-    for (p in names(a$parameters %||% list())) {
-      add(sim, p, paste(unlist(a$parameters[[p]]), collapse = ", "), paste(unlist(a$parameter_source[[p]]), collapse = "; "), "", "used")
-      used <- c(used, paste(sim, p))
+    reg <- tryCatch(simitall::simitall_simulator_parameters(sim), error = function(e) NULL)
+    used <- names(a$parameters %||% list())
+    for (p in used) {
+      r <- if (!is.null(reg)) reg[reg$argument == p, , drop = FALSE] else NULL
+      g <- function(col) if (!is.null(r) && nrow(r) && col %in% names(r)) as.character(r[[col]][1]) else ""
+      add(simulator = sim, parameter = p, value = paste(unlist(a$parameters[[p]]), collapse = ", "), unit = g("unit"), status = "used",
+          set_from = paste(unlist(a$parameter_source[[p]]), collapse = "; "), typical_range = g("range"), literature = g("source"), what_to_ask = g("ask"))
     }
-    # internal values the simulator reports in its own summary but does not take from the registry
-    sf <- list.files(dirname(file.path(d, a$peaks %||% a$counts %||% "x")), "summary\\.json$", full.names = TRUE)
-    if (length(sf)) {
-      sp <- jsonlite::fromJSON(sf[1], simplifyVector = TRUE)$parameters
-      for (p in names(sp)) if (!paste(sim, p) %in% used) add(sim, p, paste(unlist(sp[[p]]), collapse = ", "), "simulator internal (not yet in simulator_parameters.tsv)", "", "used")
-    }
-    if (!is.null(reg)) for (i in which(reg$simulator == sim & !paste(reg$simulator, reg$argument) %in% used))
-      add(sim, reg$argument[i], reg$value[i], "simulator_parameters.tsv", reg$note[i], "available")
-  }
-  if (!is.null(reg)) {
-    sims <- unique(vapply(tr$assays %||% list(), function(a) a$simulator %||% "", ""))
-    for (i in which(reg$simulator == "suite_outcome" & !reg$argument %in% names(tr$assumptions %||% list())))
-      add("suite_outcome", reg$argument[i], reg$value[i], "simulator_parameters.tsv", paste0(reg$note[i], if (nzchar(reg$ask[i] %||% "")) paste0(" Ask: ", reg$ask[i]) else ""), "available")
+    if (!is.null(reg)) for (i in which(!reg$argument %in% used))
+      add(simulator = sim, parameter = reg$argument[i], value = as.character(reg$bridge_value[i] %||% reg$function_default[i]), unit = reg$unit[i] %||% "",
+          status = "available", set_from = "not set (simulator default)", typical_range = reg$range[i] %||% "", literature = reg$source[i] %||% "", what_to_ask = reg$ask[i] %||% "")
   }
   if (!length(rows)) return(NULL)
-  do.call(rbind, rows)
+  x <- do.call(rbind, rows); x[is.na(x)] <- ""
+  x
 }
 
 # ---- analysis: one row per data set, read the same way for every data type --------------------------------------
@@ -214,10 +223,20 @@ recovery_rows <- function(res, d) {
                                                     rename_terms(r$contrast %||% "", cols), r$called %||% 0L, r$true_positives %||% 0L, r$true_changes %||% 0L,
                                                     pct(r$tpr), pct(r$fdr), pct(r$sign_agreement), r2(r$estimate_cor)), "")
     else if (!is.null(gr$p)) rec <- sprintf("goal test p = %s: %s", format(signif(gr$p, 2)), if (isTRUE(gr$detected)) "detected" else "not detected at alpha")
-    warn <- c(if (!is.null(s$residual_df) && s$residual_df < 6) sprintf("only %d residual degree(s) of freedom: add replicates", s$residual_df), unlist(s$warnings))
+    warn <- unlist(s$warnings)
+    if (!length(warn) && !is.null(s$residual_df) && s$residual_df < 6) warn <- sprintf("only %d residual degree(s) of freedom: add replicates", s$residual_df)
     data.frame(data = id, method = s$method %||% "", engine = engine, goal = goal, recovered = paste(rec, collapse = " | "),
                warnings = paste(warn, collapse = "; "), stringsAsFactors = FALSE)
   }))
+}
+
+analysis_param_table <- function(res, id) {
+  p <- res$summary$analyses[[id]]$parameters
+  if (!length(p)) return(NULL)
+  x <- do.call(rbind, lapply(p, function(z) data.frame(parameter = z$parameter %||% "", value = as.character(z$value %||% ""), set_from = z$source %||% "",
+                                                        alternatives = z$alternatives %||% "", note = z$note %||% "", stringsAsFactors = FALSE)))
+  x[is.na(x)] <- ""
+  x
 }
 
 feature_plot <- function(res, d, id) {
@@ -235,12 +254,12 @@ feature_plot <- function(res, d, id) {
     ggplot2::scale_colour_manual(values = c("planted, found" = "#2f6b4f", "planted, missed" = "#e0a030", "false call" = "#c0392b", "no change" = "grey70")) +
     ggplot2::labs(x = "planted log2 change (Simitall)", y = "estimated log2 change (Bioana)", colour = NULL,
                   title = sprintf("%s, %s: every feature, planted vs estimated (adjusted p < 0.05 = called)", id, rename_terms(r$contrast[1] %||% "", term_names(d)))) +
-    ggplot2::theme_minimal(base_size = 12) + ggplot2::theme(legend.position = "bottom")
+    ggplot2::theme_minimal(base_size = 12) + ggplot2::theme(legend.position = "bottom", legend.direction = "vertical")
 }
 
 sweep_plot <- function(p) {
   df <- as.data.frame(unclass(p)[c("reps", "factor", "term", "power", "mc_se", "goal_term")])
-  df$label <- ifelse(df$goal_term, paste0("GOAL: ", df$term), df$factor)
+  df$label <- ifelse(df$goal_term, paste0("GOAL ", df$term), df$term)
   ggplot2::ggplot(df, ggplot2::aes(reps, power, colour = label)) +
     ggplot2::geom_hline(yintercept = attr(p, "target") %||% 0.8, linetype = 2, colour = "grey50") +
     ggplot2::geom_line(linewidth = 1) + ggplot2::geom_point(size = 2.5) +
@@ -248,5 +267,5 @@ sweep_plot <- function(p) {
     ggplot2::scale_y_continuous(limits = c(0, 1)) +
     ggplot2::labs(x = "replicates per level", y = "power", colour = NULL,
                   title = "What each extra replicate buys", subtitle = "power = share of simulated experiments in which Bioana detects it; dashed line = 80%") +
-    ggplot2::theme_minimal(base_size = 12) + ggplot2::theme(legend.position = "bottom")
+    ggplot2::theme_minimal(base_size = 12) + ggplot2::theme(legend.position = "bottom", legend.direction = "vertical")
 }

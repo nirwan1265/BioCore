@@ -277,7 +277,7 @@
       "description": {
         "Package": "bioana",
         "Title": "Analyse Biodes Experiments, Simulated or Real",
-        "Version": "0.14.1",
+        "Version": "0.14.2",
         "Authors@R": "person(\"Nirwan\", \"Tandukar\", email = \"tandukar.nirwan@gmail.com\", role = c(\"aut\", \"cre\"))",
         "Description": "Reads a Biodes design folder (study_spec.json, field_layout.csv,\n    sample metadata) and the data listed in its data_manifest.json, and runs\n    the analysis each data type calls for with the model the design calls for:\n    the primary outcome (continuous, binary, count, ordinal, survival), feature\n    counts (RNA-seq, small RNA, microbiome, ChIP and ATAC peaks), bisulfite and\n    array methylation, and m6A MeRIP-seq. When the folder comes from Simitall\n    and carries the simulated truth, every analysis is scored against it.\n    Each analysis calls a published package chosen by rule tables (DESeq2,\n    edgeR, limma, dream, DSS, lme4, glmmTMB, rrBLUP, GAPIT, ...) and records\n    the package, version, exact call, model, test and assumptions.",
         "License": "MIT + file LICENSE",
@@ -291,17 +291,17 @@
         "Config/testthat/edition": "3",
         "Author": "Nirwan Tandukar [aut, cre]",
         "Maintainer": "Nirwan Tandukar <tandukar.nirwan@gmail.com>",
-        "Built": "R 4.3.3; ; 2026-11-27 22:28:40 UTC; unix",
+        "Built": "R 4.3.3; ; 2026-11-28 16:13:40 UTC; unix",
         "RemoteType": "github",
         "RemoteHost": "api.github.com",
         "RemoteUsername": "nirwan1265",
         "RemoteRepo": "Bioana",
         "RemoteRef": "main",
-        "RemoteSha": "5757db3942b60d60a91da0fc788e608291820fd3",
+        "RemoteSha": "e216579e3c23c47c3b4e93110753629e51dd1bdc",
         "GithubRepo": "Bioana",
         "GithubUsername": "nirwan1265",
         "GithubRef": "main",
-        "GithubSHA1": "5757db3942b60d60a91da0fc788e608291820fd3"
+        "GithubSHA1": "e216579e3c23c47c3b4e93110753629e51dd1bdc"
       }
     },
     "boot": {
@@ -2244,17 +2244,17 @@
         "Remotes": "nirwan1265/BioDesignGPT, nirwan1265/bioana",
         "Author": "Nirwan Tandukar [aut, cre]",
         "Maintainer": "Nirwan Tandukar <tandukar.nirwan@gmail.com>",
-        "Built": "R 4.3.3; ; 2026-11-27 22:28:33 UTC; unix",
+        "Built": "R 4.3.3; ; 2026-11-28 16:13:32 UTC; unix",
         "RemoteType": "github",
         "RemoteHost": "api.github.com",
         "RemoteUsername": "nirwan1265",
         "RemoteRepo": "simitall",
         "RemoteRef": "main",
-        "RemoteSha": "43b226f4199c5a9b522c27a5908c64e9316e7f87",
+        "RemoteSha": "dcb68458251f69356f9aa4111e9b7494c640072c",
         "GithubRepo": "simitall",
         "GithubUsername": "nirwan1265",
         "GithubRef": "main",
-        "GithubSHA1": "43b226f4199c5a9b522c27a5908c64e9316e7f87"
+        "GithubSHA1": "dcb68458251f69356f9aa4111e9b7494c640072c"
       }
     },
     "sourcetools": {
@@ -2359,17 +2359,17 @@
         "Config/testthat/edition": "3",
         "Author": "Nirwan Tandukar [aut, cre]",
         "Maintainer": "Nirwan Tandukar <ntanduk@ncsu.edu>",
-        "Built": "R 4.3.3; ; 2026-11-27 22:32:02 UTC; unix",
+        "Built": "R 4.3.3; ; 2026-11-28 16:26:43 UTC; unix",
         "RemoteType": "github",
         "RemoteHost": "api.github.com",
         "RemoteUsername": "nirwan1265",
         "RemoteRepo": "BioDesignGPT",
         "RemoteRef": "main",
-        "RemoteSha": "ee74066302a59bf41e7290fbe978344919fa25de",
+        "RemoteSha": "93f89f5d6aa6489b0fbde343ddfd74f3e8dad264",
         "GithubRepo": "BioDesignGPT",
         "GithubUsername": "nirwan1265",
         "GithubRef": "main",
-        "GithubSHA1": "ee74066302a59bf41e7290fbe978344919fa25de"
+        "GithubSHA1": "93f89f5d6aa6489b0fbde343ddfd74f3e8dad264"
       }
     },
     "survival": {
@@ -2736,10 +2736,13 @@
   },
   "files": {
     "R/helpers.R": {
-      "checksum": "1696910110d30083204ccecda17848b1"
+      "checksum": "740d9d6edbc1d1234a9f99b91c108e9f"
+    },
+    "R/teach.R": {
+      "checksum": "85b3d75d01034f1ed32fde0abfffede5"
     },
     "app.R": {
-      "checksum": "25d9b92d07b617d2066131adabce9c5a"
+      "checksum": "935d1c2c207d92e04675844f5c2bfc0e"
     },
     "www/bio_suite.svg": {
       "checksum": "8ba1dd998789176d19908d3916950a4d"

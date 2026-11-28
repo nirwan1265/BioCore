@@ -90,6 +90,13 @@ truth_lines <- function(d) {
   lab <- function(t) { t <- unlist(t); if (!length(t)) return(""); x <- nm[t]; x[is.na(x)] <- t[is.na(x)]; paste(x, collapse = " x ") }
   num <- function(v) format(round(as.numeric(v), 2), trim = TRUE)
   out <- character()
+  if (isFALSE(tr$outcome_simulated)) {
+    g <- tr$goal_truth
+    out <- c(out, paste0("Goal: ", g$goal %||% "", if (nzchar(lab(g$terms))) paste0(" of ", lab(g$terms))),
+             "No phenotype was simulated: this is an assay-only study. What was planted in the assay data is shown below.")
+    if (!is.null(g$outcome_note)) out <- c(out, paste0("Simitall: ", g$outcome_note))
+    return(out)
+  }
   g <- tr$goal_truth
   if (!is.null(g)) {
     out <- c(out, paste0("Goal: ", g$goal, if (nzchar(lab(g$terms))) paste0(" of ", lab(g$terms)), " (", g$definition, ")"))

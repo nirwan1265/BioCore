@@ -22,6 +22,8 @@ examples <- c(
     "Seeds of 2 sorghum lines primed or not in 12 trays in a growth chamber, 10 seeds per treatment per tray, days to germination checked every 2 days, followed for 21 days; seed rot can occur before germination; the priming effect is delayed; hazard ratio 0.6.",
   "Mice: diet, adjusted for sex and baseline (ANCOVA)" =
     "Mice on two diets, 12 per group, final body weight adjusting for sex and baseline body weight.",
+  "ChIP-seq, short prompt (Biodes fills the rest)" =
+    "arabidopsis greenhouse nitrogen experiment for chipseq",
   "Short prompt (Biodes fills the rest with defaults)" =
     "rnaseq arabidopsis in low nitrogen experiment. design it.")
 
@@ -68,13 +70,13 @@ ui <- page_sidebar(
 )
 
 server <- function(input, output, session) {
-  rv <- reactiveValues(a = NULL, spec = NULL, book = NULL, dir = NULL, err = NULL, sim = NULL, res = NULL, step = 0)
+  rv <- reactiveValues(a = NULL, spec = NULL, book = NULL, dir = NULL, err = NULL, sim = NULL, res = NULL, step = 0, sweep = NULL, sweep_err = NULL)
   root <- file.path(tempdir(), paste0("biocore_", session$token))
 
   observeEvent(input$ex, if (nzchar(input$ex)) updateTextAreaInput(session, "q", value = input$ex))
 
   run_design <- function(use_defaults) {
-    rv$err <- NULL; rv$book <- NULL; rv$sim <- NULL; rv$res <- NULL; rv$step <- 0
+    rv$err <- NULL; rv$book <- NULL; rv$sim <- NULL; rv$res <- NULL; rv$step <- 0; rv$sweep <- NULL; rv$sweep_err <- NULL
     withProgress(message = "Biodes is designing the study...", value = 0.3, {
       a <- tryCatch(studyforge_ask(input$q), error = function(e) e)
       if (inherits(a, "error")) { rv$err <- conditionMessage(a); return() }
@@ -86,6 +88,8 @@ server <- function(input, output, session) {
       d <- file.path(root, "study"); unlink(d, recursive = TRUE); dir.create(d, recursive = TRUE)
       write_design_package(book, s, d)
       rv$book <- book; rv$dir <- d; rv$step <- 1
+      r0 <- as.integer(s$design$reps %||% 3)
+      updateTextInput(session, "sweep_reps", value = paste(sort(unique(pmax(2L, c(2L, r0, r0 + 2L, 2L * r0)))), collapse = ", "))
     })
   }
   observeEvent(input$design, run_design(input$defaults))
@@ -122,6 +126,7 @@ server <- function(input, output, session) {
   observeEvent(input$go_ana, do_analyze())
 
   # ---- Design tab ----
+  dt <- function(x, n = 8) datatable(x, rownames = FALSE, options = list(pageLength = n, scrollX = TRUE, dom = "tip"))
   output$design_ui <- renderUI({
     if (is.null(rv$a) && is.null(rv$err)) return(div(class = "p-3 text-muted", "Describe an experiment on the left and press ", strong("1. Design it"), "."))
     if (!is.null(rv$err)) {
@@ -132,58 +137,132 @@ server <- function(input, output, session) {
             if (isTRUE(input$defaults)) tagList(br(), "Add the missing detail (for example the treatments being compared) to your text and design again.")),
         if (!is.null(rv$a)) tagList(h5("What Biodes understood and would ask"), verbatimTextOutput("biodes_print"))))
     }
-    tagList(
-      layout_columns(col_widths = c(5, 7),
-        card(card_header("The design"), tableOutput("facts")),
-        card(card_header("Randomized layout"), plotOutput("layout_plot", height = "380px"))),
-      if (!is.null(assumption_table(rv$spec)))
-        card(card_header("Assumed because your text did not say (change them by saying so)"), tableOutput("assumed")),
-      card(card_header("Field book / sample sheet (first 200 rows)"), DTOutput("book")),
-      accordion(open = FALSE, accordion_panel("Full Biodes output (questions, candidate designs, published practice)", verbatimTextOutput("biodes_print"))),
-      div(class = "mt-2", "Next: ", actionLink("go_sim", strong("simulate data for this design →"))))
+    navset_underline(
+      nav_panel("Design",
+        layout_columns(col_widths = c(5, 7),
+          card(card_header("The design"), tableOutput("facts")),
+          card(card_header("Randomized layout"), plotOutput("layout_plot", height = "380px"))),
+        card(card_header("Field book / sample sheet (first 200 rows)"), DTOutput("book")),
+        div(class = "mt-2", "Next: ", actionLink("go_sim", strong("simulate data for this design →")))),
+      nav_panel("Plan & parameters",
+        div(class = "text-muted small my-2", "Every value in this design, where it came from, and what else you could choose. ",
+            "Change any of them by saying so in your text and designing again."),
+        DTOutput("plan")),
+      nav_panel("Replicates (by simulation)",
+        div(class = "my-2", "Simitall simulates this experiment many times at each replicate count, Bioana analyses every copy, ",
+            "and the curve shows how often the goal is detected. This is how to choose the number of replicates."),
+        layout_columns(col_widths = c(4, 4, 4),
+          textInput("sweep_reps", "Replicate counts to try", "2, 3, 4, 6"),
+          numericInput("sweep_nsim", "Simulated experiments per count", 5, min = 2, max = 50),
+          div(style = "margin-top: 32px;", actionButton("sweep", "Run the replicate simulation", class = "btn-primary"))),
+        uiOutput("sweep_ui")),
+      nav_panel("Setup risks", div(class = "text-muted small my-2", "Known problems for this kind of setup, what to do about each, and what to record. Each comes with its source."),
+                DTOutput("hazards")),
+      nav_panel("Questions to answer", div(class = "text-muted small my-2", "Answering these in your text changes the design. Biodes used defaults for the ones you did not answer."),
+                uiOutput("questions")),
+      nav_panel("Full Biodes output", verbatimTextOutput("biodes_print")))
   })
   output$biodes_print <- renderPrint(print(rv$a))
   output$facts <- renderTable(design_facts(read_json_list(file.path(rv$dir, "study_spec.json")) %||% rv$spec, rv$book), colnames = FALSE)
-  output$assumed <- renderTable(assumption_table(rv$spec))
   output$layout_plot <- renderPlot(layout_plot(rv$book, rv$spec, input$seed), res = 96)
-  output$book <- renderDT(datatable(utils::head(rv$book, 200), rownames = FALSE, options = list(pageLength = 8, scrollX = TRUE, dom = "tip")))
+  output$book <- renderDT(dt(utils::head(rv$book, 200)))
+  output$plan <- renderDT(datatable(plan_table(rv$a, read_json_list(file.path(rv$dir, "study_spec.json")) %||% rv$spec, rv$book), rownames = FALSE,
+                                    options = list(dom = "t", pageLength = 50, scrollX = TRUE)) |>
+                            formatStyle("from", backgroundColor = styleEqual(c("your text"), c("#e8f3ec"), default = "#fff7e0")))
+  output$hazards <- renderDT({ h <- hazard_table(rv$a); req(h); dt(h, 10) })
+  output$questions <- renderUI(tags$ol(lapply(question_list(rv$a), tags$li)))
+
+  observeEvent(input$sweep, {
+    if (rv$step < 1) { showNotification("Design the study first.", type = "warning"); return() }
+    reps <- suppressWarnings(as.integer(strsplit(input$sweep_reps, "[ ,;]+")[[1]])); reps <- sort(unique(reps[!is.na(reps) & reps >= 2]))
+    if (!length(reps)) { showNotification("Give replicate counts of 2 or more, e.g. 2, 3, 4, 6.", type = "warning"); return() }
+    rv$sweep <- NULL; rv$sweep_err <- NULL
+    withProgress(message = sprintf("Simulating %d experiments at each of %d replicate counts...", input$sweep_nsim, length(reps)), value = 0.3, {
+      warns <- character()
+      p <- tryCatch(withCallingHandlers(
+        simitall_power_sweep(rv$dir, reps = reps, n_sim = input$sweep_nsim, seed = input$seed, show = FALSE, allow_fallback = TRUE, max_minutes = 4),
+        warning = function(w) { warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning") }), error = function(e) e)
+      if (inherits(p, "error")) {
+        types <- unique(vapply(datasets(rv$dir), function(x) x$data_type %||% "", ""))
+        rv$sweep_err <- paste(c(conditionMessage(p), unique(warns),
+                                sprintf("Data in this study: %s. If none of these could be scored, Simitall's replicate simulation does not handle this data type yet.", paste(types, collapse = ", "))),
+                              collapse = "\n")
+      } else rv$sweep <- p
+    })
+  })
+  output$sweep_ui <- renderUI({
+    if (!is.null(rv$sweep_err)) return(div(class = "alert alert-warning", style = "white-space: pre-wrap;", strong("The replicate simulation did not run: "), rv$sweep_err))
+    req(rv$sweep)
+    tagList(plotOutput("sweep_plot", height = "380px"), verbatimTextOutput("sweep_print"))
+  })
+  output$sweep_plot <- renderPlot(sweep_plot(rv$sweep), res = 96)
+  output$sweep_print <- renderPrint(print(rv$sweep))
 
   # ---- Simulate tab ----
   output$sim_ui <- renderUI({
     if (rv$step < 2) return(div(class = "p-3 text-muted", "After designing, press ", strong("2. Simulate data"), ": Simitall fills the design with data whose true effects are known."))
-    tagList(
-      div(class = "alert alert-success", paste(rv$sim, collapse = " ")),
-      layout_columns(col_widths = c(7, 5),
+    ds <- datasets(rv$dir, assays_only = TRUE)
+    outcome_written <- any(!is.na(sim_data(rv$dir)$meta$primary_outcome))
+    navset_underline(
+      nav_panel("Data",
+        div(class = "alert alert-success mt-2", paste(rv$sim, collapse = " ")),
         card(card_header("What Simitall planted (the truth Bioana should recover)"), tags$style("#truth{white-space:pre-wrap;font-size:13px}"), verbatimTextOutput("truth")),
-        card(card_header("Simulated data"), plotOutput("sim_plot", height = "360px"))),
-      card(card_header("Simulated data (first rows)"), DTOutput("sim_table")),
-      div(class = "mt-2", "Next: ", actionLink("go_ana", strong("analyze it and check what Bioana recovers \u2192"))))
+        lapply(seq_along(ds), function(i) card(card_header(paste("Simulated", ds[[i]]$assay %||% ds[[i]]$id)),
+                                               verbatimTextOutput(paste0("ds_txt_", i)), plotOutput(paste0("ds_plot_", i), height = "340px"),
+                                               uiOutput(paste0("ds_qc_", i)))),
+        if (outcome_written) card(card_header("Simulated outcome"), plotOutput("sim_plot", height = "340px")),
+        card(card_header("Sample sheet with simulated values (first rows)"), DTOutput("sim_table")),
+        div(class = "mt-2", "Next: ", actionLink("go_ana", strong("analyze it and check what Bioana recovers →")))),
+      nav_panel("Parameters",
+        div(class = "text-muted small my-2", "Used = the value Simitall simulated with, and where it came from. Available = other knobs this simulator has, ",
+            "left at their defaults; say them in your text (or ask for them) to change the simulation."),
+        DTOutput("sim_params")))
   })
   output$truth <- renderText(paste(truth_lines(rv$dir), collapse = "\n"))
   output$sim_plot <- renderPlot(sim_plot(rv$dir), res = 96)
+  observe({
+    req(rv$step >= 2)
+    ds <- datasets(rv$dir, assays_only = TRUE)
+    for (i in seq_along(ds)) local({
+      k <- i; x <- ds[[k]]
+      output[[paste0("ds_txt_", k)]] <- renderText(paste(dataset_lines(rv$dir, x), collapse = "\n"))
+      output[[paste0("ds_plot_", k)]] <- renderPlot(dataset_plot(rv$dir, x), res = 96)
+      output[[paste0("ds_qc_", k)]] <- renderUI({ q <- qc_table(rv$dir, x); if (is.null(q)) return(NULL); tagList(h6("Library QC"), renderDT(dt(q, 6))) })
+    })
+  })
   output$sim_table <- renderDT({
     x <- sim_data(rv$dir)
     t <- if (!is.null(x$counts)) cbind(gene = rownames(x$counts), x$counts)[1:min(200, nrow(x$counts)), ] else utils::head(x$meta[, colSums(!is.na(x$meta)) > 0, drop = FALSE], 200)
-    datatable(t, rownames = FALSE, options = list(pageLength = 8, scrollX = TRUE, dom = "tip"))
+    dt(t)
   })
+  output$sim_params <- renderDT({ p <- sim_param_table(rv$dir); req(p)
+    datatable(p, rownames = FALSE, options = list(pageLength = 25, scrollX = TRUE, dom = "ftip")) |>
+      formatStyle("status", backgroundColor = styleEqual(c("used", "available"), c("#e8f3ec", "#f4f4f4"))) })
 
   # ---- Analyze tab ----
   output$ana_ui <- renderUI({
     if (rv$step < 3) return(div(class = "p-3 text-muted", "After simulating, press ", strong("3. Analyze"), ": Bioana fits the design's model and scores what it recovered."))
     rt <- recovery_table(rv$res, rv$dir)
+    fids <- Filter(function(id) !is.null(feature_plot(rv$res, rv$dir, id)), names(rv$res$results))
     tagList(
       card(card_header("Did Bioana recover what Simitall planted?"), tableOutput("rec_summary")),
-      if (!is.null(recovery_plot(rv$res, rv$dir))) card(card_header("Planted vs estimated"), plotOutput("rec_plot", height = "380px")),
-      lapply(names(rt), function(id) card(card_header(paste("Recovery table:", id)), DTOutput(paste0("rec_", id)))))
+      lapply(fids, function(id) card(card_header(paste("Every feature:", id)), plotOutput(paste0("fp_", id), height = "400px"))),
+      if (!is.null(recovery_plot(rv$res, rv$dir))) card(card_header("Planted vs estimated effects"), plotOutput("rec_plot", height = "380px")),
+      lapply(names(rt), function(id) card(card_header(paste("Recovery table:", id)), DTOutput(paste0("rec_", id)))),
+      lapply(names(rv$res$results), function(id) if (is.data.frame(rv$res$results[[id]])) card(card_header(paste("Results:", id)), DTOutput(paste0("res_", id)))))
   })
-  output$rec_summary <- renderTable(recovery_summary(rv$res, rv$dir)[, c("data", "engine", "goal", "recovered")])
+  output$rec_summary <- renderTable({ r <- recovery_rows(rv$res, rv$dir); r[, colSums(r != "") > 0, drop = FALSE] })
   output$rec_plot <- renderPlot(recovery_plot(rv$res, rv$dir), res = 96)
   observe({
     req(rv$res)
     rt <- recovery_table(rv$res, rv$dir)
-    for (id in names(rt)) local({
+    for (id in names(rt)) local({ i <- id; output[[paste0("rec_", i)]] <- renderDT(dt(rt[[i]])) })
+    for (id in names(rv$res$results)) local({
       i <- id
-      output[[paste0("rec_", i)]] <- renderDT(datatable(rt[[i]], rownames = FALSE, options = list(pageLength = 8, scrollX = TRUE, dom = "tip")))
+      output[[paste0("fp_", i)]] <- renderPlot(feature_plot(rv$res, rv$dir, i), res = 96)
+      r <- rv$res$results[[i]]
+      if (is.data.frame(r)) { num <- vapply(r, is.numeric, logical(1)); r[num] <- lapply(r[num], function(v) signif(v, 3))
+        output[[paste0("res_", i)]] <- renderDT(dt(r[order(r$padj %||% seq_len(nrow(r))), , drop = FALSE])) }
     })
   })
 

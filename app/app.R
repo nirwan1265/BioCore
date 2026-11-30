@@ -127,17 +127,30 @@ server <- function(input, output, session) {
 
   # ---- Design tab ----
   dt <- function(x, n = 8) datatable(x, rownames = FALSE, options = list(pageLength = n, scrollX = TRUE, dom = "tip"))
+  # whether the Biodes intent model read this question (BIODES_INTENT_URL), shown on every design
+  intent_line <- function(a) {
+    url <- Sys.getenv("BIODES_INTENT_URL")
+    im <- a$spec$analysis$intent
+    msg <- if (!nzchar(url)) "Intent model: not connected (BIODES_INTENT_URL is not set); the rules read this question." else
+      if (is.null(im)) paste0("Intent model: no answer from ", url, "; the rules read this question.") else {
+        fs <- unlist(lapply(im$goal_terms %||% list(), function(t) paste0(t$factor, " (", t$role, ")")))
+        sprintf("Intent model read: goal %s (%s)%s%s.", im$analysis_goal %||% "?", im$evidence_status %||% "",
+                if (length(fs)) paste0("; factors ", paste(fs, collapse = ", ")) else "; no factors",
+                if (nzchar(im$response$name %||% "")) paste0("; response ", im$response$name) else "")
+      }
+    div(class = "small text-muted mb-2", msg)
+  }
   output$design_ui <- renderUI({
     if (is.null(rv$a) && is.null(rv$err)) return(div(class = "p-3 text-muted", "Describe an experiment on the left and press ", strong("1. Design it"), "."))
     if (!is.null(rv$err)) {
-      return(div(class = "p-2",
+      return(div(class = "p-2", if (!is.null(rv$a)) intent_line(rv$a),
         div(class = "alert alert-warning",
             strong("Biodes could not lay this study out yet: "), rv$err,
             if (!isTRUE(input$defaults)) tagList(br(), br(), actionButton("use_defaults", "Use defaults for what's missing", class = "btn-primary")),
             if (isTRUE(input$defaults)) tagList(br(), "Add the missing detail (for example the treatments being compared) to your text and design again.")),
         if (!is.null(rv$a)) tagList(h5("What Biodes understood and would ask"), verbatimTextOutput("biodes_print"))))
     }
-    navset_underline(
+    tagList(intent_line(rv$a), navset_underline(
       nav_panel("Design",
         layout_columns(col_widths = c(5, 7),
           card(card_header("The design"), tableOutput("facts")),
@@ -160,7 +173,7 @@ server <- function(input, output, session) {
                 DTOutput("hazards")),
       nav_panel("Questions to answer", div(class = "text-muted small my-2", "Answering these in your text changes the design. Biodes used defaults for the ones you did not answer."),
                 uiOutput("questions")),
-      nav_panel("Full Biodes output", verbatimTextOutput("biodes_print")))
+      nav_panel("Full Biodes output", verbatimTextOutput("biodes_print"))))
   })
   output$biodes_print <- renderPrint(print(rv$a))
   output$facts <- renderTable(design_facts(read_json_list(file.path(rv$dir, "study_spec.json")) %||% rv$spec, rv$book), colnames = FALSE)

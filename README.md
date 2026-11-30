@@ -35,8 +35,9 @@ planted truth and Bioana's results in one zip.
 llama.cpp inside the container) plus this app. Biodes asks the model what the question asks for (the analysis
 goal and its factors); the Plan & parameters tab shows what the model read and from which words.
 
+Create the Space on huggingface.co (New Space, name `biodes-suite`, SDK Docker, blank template, free CPU), then:
+
 ```bash
-hf repo create nirwan1265/biodes-suite --repo-type space --space_sdk docker
 hf upload nirwan1265/biodes-suite space . --repo-type space
 ```
 

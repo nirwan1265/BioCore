@@ -8,7 +8,7 @@ library(bioana)       # Bioana  (github.com/nirwan1265/Bioana)
 library(ggplot2)
 library(DT)
 # analysis engines Bioana calls when they are installed (listed so a deployment installs them)
-if (FALSE) { library(lme4); library(lmerTest); library(emmeans); library(survival); library(coxme)
+if (FALSE) { library(lme4); library(lmerTest); library(emmeans); library(survival); library(coxme); library(limma); library(edgeR)
   library(rrBLUP); library(edgeR); library(limma); library(DESeq2); library(pwr); library(agricolae); library(zip) }
 
 examples <- c(

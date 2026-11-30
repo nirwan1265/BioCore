@@ -1,5 +1,8 @@
 # BioCore
 
+**Try it live:** [nirwan1265.github.io/BioCore](https://nirwan1265.github.io/BioCore) (the app on Posit Connect Cloud; the first visit can take a minute to wake up). The analysis goal is read by the [Biodes intent model](https://huggingface.co/spaces/nirwan1265/biodes-intent).
+
+
 <p align="center"><img src="bio_suite.svg" alt="Biodes, Simitall, Bioana and Biopaint around a shared study folder" width="860"></p>
 
 <p align="center"><b>Describe an experiment in plain English. Biodes designs it, Simitall simulates data for it, Bioana analyses the data and checks what it recovered.</b></p>

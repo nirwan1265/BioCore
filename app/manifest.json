@@ -2306,11 +2306,11 @@
         "RemoteUsername": "nirwan1265",
         "RemoteRepo": "BioDesignGPT",
         "RemoteRef": "main",
-        "RemoteSha": "335cee248c01501bb7461bdae7088341649bb27f",
+        "RemoteSha": "5a5eb062c72c8c5df50065d6a2e140359c0a24b7",
         "GithubRepo": "BioDesignGPT",
         "GithubUsername": "nirwan1265",
         "GithubRef": "main",
-        "GithubSHA1": "335cee248c01501bb7461bdae7088341649bb27f"
+        "GithubSHA1": "5a5eb062c72c8c5df50065d6a2e140359c0a24b7"
       }
     },
     "survival": {

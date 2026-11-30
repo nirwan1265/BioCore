@@ -29,11 +29,33 @@ planted truth and Bioana's results in one zip.
 | Bioana | data → analysis with published packages, scored against the truth | [Bioana](https://github.com/nirwan1265/Bioana) |
 | Biopaint | figures (in progress) | |
 
+## The intent model (Hugging Face Space, free ZeroGPU)
+
+Biodes asks the Biodes intent model what the question asks for (the analysis goal and its factors); the Plan &
+parameters tab shows what the model read and from which words. The model runs on a free Gradio Space with
+ZeroGPU (`intent_space/`; Docker Spaces are paid): it answers `question -> JSON` at
+`https://nirwan1265-biodes-intent.hf.space` (API name `read_intent`), and the app calls it.
+
+Create it on huggingface.co (New Space, name `biodes-intent`, SDK Gradio, blank template, ZeroGPU), then:
+
+```bash
+hf upload nirwan1265/biodes-intent intent_space . --repo-type space
+```
+
+A new model version: set the Space variable `MODEL_REPO` (e.g. `nirwan1265/biodes-intent-1.5b-r3`) and restart it.
+
+Run the model locally instead (Mac): `brew install llama.cpp`, download the `.gguf` and `prompt.json` from the
+model repo, `llama-server -m <file>.gguf -c 4096 --port 8080`, then in R
+`Sys.setenv(BIODES_INTENT_URL = "http://127.0.0.1:8080", BIODES_INTENT_PROMPT = "prompt.json")`.
+
 ## Deploy (Posit Connect Cloud, free)
 
 1. Sign in at [connect.posit.cloud](https://connect.posit.cloud) with GitHub.
 2. **Publish** → **Shiny** → repository `nirwan1265/BioCore`, branch `main`, primary file `app/app.R`.
 3. Connect Cloud installs the packages listed in `app/manifest.json` (including the three tools at the commits named there).
+4. In the app's settings, add the variable `BIODES_INTENT_URL` = `https://nirwan1265-biodes-intent.hf.space`
+   (and the secret `HF_TOKEN`, a Hugging Face read token, so the requests use your ZeroGPU quota). Without it the
+   app uses the rules.
 
 After the tools change, refresh the manifest from R in the repository root and push:
 

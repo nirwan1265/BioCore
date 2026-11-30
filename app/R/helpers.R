@@ -90,6 +90,18 @@ truth_lines <- function(d) {
   lab <- function(t) { t <- unlist(t); if (!length(t)) return(""); x <- nm[t]; x[is.na(x)] <- t[is.na(x)]; paste(x, collapse = " x ") }
   num <- function(v) format(round(as.numeric(v), 2), trim = TRUE)
   out <- character()
+  if (isFALSE(tr$outcome_simulated)) {
+    g <- tr$goal_truth
+    out <- c(out, paste0("Goal: ", g$goal %||% "", if (nzchar(lab(g$terms))) paste0(" of ", lab(g$terms)), " (", g$definition %||% "", ")"),
+             "No phenotype was simulated (assay-only study): the goal is planted in the assay data.")
+    for (k in names(g$features %||% list())) {
+      f <- g$features[[k]]
+      out <- c(out, sprintf("  %s: %s features change with %s (%s); truth in %s", k, f$n_features %||% "?", lab(f$term), f$effect_scale %||% "", f$file %||% ""),
+               if (!is.null(f$planted_by)) paste0("    planted by ", f$planted_by))
+    }
+    if (!length(g$features) && !is.null(g$outcome_note)) out <- c(out, paste0("Simitall: ", g$outcome_note))
+    return(out)
+  }
   g <- tr$goal_truth
   if (!is.null(g)) {
     out <- c(out, paste0("Goal: ", g$goal, if (nzchar(lab(g$terms))) paste0(" of ", lab(g$terms)), " (", g$definition, ")"))

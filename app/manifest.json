@@ -663,6 +663,7 @@
         "Archs": "RcppEigen.so.dSYM"
       }
     },
+<<<<<<< HEAD
     "Rdpack": {
       "Source": "CRAN",
       "Repository": "https://cran.rstudio.com",
@@ -903,6 +904,8 @@
         "Built": "R 4.3.3; ; 2025-01-25 21:38:17 UTC; unix"
       }
     },
+=======
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
     "agricolae": {
       "Source": "CRAN",
       "Repository": "https://cran.rstudio.com",
@@ -977,7 +980,7 @@
       "description": {
         "Package": "bioana",
         "Title": "Analyse Biodes Experiments, Simulated or Real",
-        "Version": "0.14.1",
+        "Version": "0.15.0",
         "Authors@R": "person(\"Nirwan\", \"Tandukar\", email = \"tandukar.nirwan@gmail.com\", role = c(\"aut\", \"cre\"))",
         "Description": "Reads a Biodes design folder (study_spec.json, field_layout.csv,\n    sample metadata) and the data listed in its data_manifest.json, and runs\n    the analysis each data type calls for with the model the design calls for:\n    the primary outcome (continuous, binary, count, ordinal, survival), feature\n    counts (RNA-seq, small RNA, microbiome, ChIP and ATAC peaks), bisulfite and\n    array methylation, and m6A MeRIP-seq. When the folder comes from Simitall\n    and carries the simulated truth, every analysis is scored against it.\n    Each analysis calls a published package chosen by rule tables (DESeq2,\n    edgeR, limma, dream, DSS, lme4, glmmTMB, rrBLUP, GAPIT, ...) and records\n    the package, version, exact call, model, test and assumptions.",
         "License": "MIT + file LICENSE",
@@ -989,9 +992,16 @@
         "Suggests": "afex, BGLR, BiocGenerics, bsseq, car, carData, cmprsk, coin,\ncoxme, effectsize, emmeans, epitools, haven, Hmisc, irr,\nKMsurv, nnet, psych, survMisc, survminer, vcd, S4Vectors,\nRsamtools, Rsubread, DESeq2, DSS, edgeR, GenomeInfoDb, ggplot2,\nglmmTMB, limma, lme4, lmerTest, MASS, ordinal, patchwork,\nranger, reformulas, rrBLUP, simitall, rstatix, survival,\ntestthat (>= 3.0.0), tximport, variancePartition, lmtest,\nsandwich, robustbase, pwr, pROC, WRS2, datarium, mlbench",
         "Remotes": "nirwan1265/simitall",
         "Config/testthat/edition": "3",
+<<<<<<< HEAD
+=======
+        "Author": "Nirwan Tandukar [aut, cre]",
+        "Maintainer": "Nirwan Tandukar <tandukar.nirwan@gmail.com>",
+        "Built": "R 4.3.3; ; 2026-11-28 18:30:27 UTC; unix",
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
         "RemoteType": "github",
         "RemoteHost": "api.github.com",
         "RemoteRepo": "Bioana",
+<<<<<<< HEAD
         "RemoteUsername": "nirwan1265",
         "RemoteRef": "HEAD",
         "RemoteSha": "5757db3942b60d60a91da0fc788e608291820fd3",
@@ -1027,6 +1037,14 @@
         "Repository": "CRAN",
         "Date/Publication": "2026-07-30 15:50:15 UTC",
         "Built": "R 4.3.3; aarch64-apple-darwin20; 2026-08-11 14:37:34 UTC; unix"
+=======
+        "RemoteRef": "main",
+        "RemoteSha": "5453cea3857b41755405260d11708447746b1d5a",
+        "GithubRepo": "Bioana",
+        "GithubUsername": "nirwan1265",
+        "GithubRef": "main",
+        "GithubSHA1": "5453cea3857b41755405260d11708447746b1d5a"
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
       }
     },
     "boot": {
@@ -1713,7 +1731,13 @@
         "Packaged": "2026-08-11 14:29:37 UTC; nirwantandukar",
         "Author": "Hadley Wickham [aut] (<https://orcid.org/0000-0003-4757-117X>),\n  Winston Chang [aut] (<https://orcid.org/0000-0002-1576-2126>),\n  Lionel Henry [aut],\n  Thomas Lin Pedersen [aut, cre]\n    (<https://orcid.org/0000-0002-5147-4711>),\n  Kohske Takahashi [aut],\n  Claus Wilke [aut] (<https://orcid.org/0000-0002-7470-9261>),\n  Kara Woo [aut] (<https://orcid.org/0000-0002-5125-4188>),\n  Hiroaki Yutani [aut] (<https://orcid.org/0000-0002-3385-7233>),\n  Dewey Dunnington [aut] (<https://orcid.org/0000-0002-9415-4582>),\n  Teun van den Brand [aut] (<https://orcid.org/0000-0002-9335-7468>),\n  Posit, PBC [cph, fnd] (03wc8by49)",
         "Maintainer": "Thomas Lin Pedersen <thomas.pedersen@posit.co>",
+<<<<<<< HEAD
         "Built": "R 4.3.3; ; 2026-08-11 14:29:38 UTC; unix"
+=======
+        "Repository": "CRAN",
+        "Date/Publication": "2023-10-12 11:40:02 UTC",
+        "Built": "R 4.3.1; ; 'Tue, 17 Oct 2023 11:03:27 +0200'; unix"
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
       }
     },
     "glue": {
@@ -2863,9 +2887,16 @@
         "Config/testthat/edition": "3",
         "Config/roxygen2/version": "8.1.0",
         "Remotes": "nirwan1265/BioDesignGPT, nirwan1265/bioana",
+<<<<<<< HEAD
+=======
+        "Author": "Nirwan Tandukar [aut, cre]",
+        "Maintainer": "Nirwan Tandukar <tandukar.nirwan@gmail.com>",
+        "Built": "R 4.3.3; ; 2026-11-28 18:30:18 UTC; unix",
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
         "RemoteType": "github",
         "RemoteHost": "api.github.com",
         "RemoteRepo": "simitall",
+<<<<<<< HEAD
         "RemoteUsername": "nirwan1265",
         "RemoteRef": "HEAD",
         "RemoteSha": "43b226f4199c5a9b522c27a5908c64e9316e7f87",
@@ -2899,6 +2930,14 @@
         "Repository": "CRAN",
         "Date/Publication": "2021-10-27 14:10:02 UTC",
         "Built": "R 4.3.0; ; 2023-04-11 04:35:57 UTC; unix"
+=======
+        "RemoteRef": "main",
+        "RemoteSha": "da1e3d07578a2cddcebcfa636ecf8c6a935e28b4",
+        "GithubRepo": "simitall",
+        "GithubUsername": "nirwan1265",
+        "GithubRef": "main",
+        "GithubSHA1": "da1e3d07578a2cddcebcfa636ecf8c6a935e28b4"
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
       }
     },
     "sourcetools": {
@@ -2966,9 +3005,16 @@
         "Imports": "agricolae, jsonlite, stats, utils",
         "Suggests": "httr2, shiny, ellmer (>= 0.3.0), lme4, pwr, simr, testthat\n(>= 3.0.0)",
         "Config/testthat/edition": "3",
+<<<<<<< HEAD
+=======
+        "Author": "Nirwan Tandukar [aut, cre]",
+        "Maintainer": "Nirwan Tandukar <ntanduk@ncsu.edu>",
+        "Built": "R 4.3.3; ; 2026-11-28 16:26:43 UTC; unix",
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
         "RemoteType": "github",
         "RemoteHost": "api.github.com",
         "RemoteRepo": "BioDesignGPT",
+<<<<<<< HEAD
         "RemoteUsername": "nirwan1265",
         "RemoteRef": "HEAD",
         "RemoteSha": "ee74066302a59bf41e7290fbe978344919fa25de",
@@ -2981,6 +3027,14 @@
         "Author": "Nirwan Tandukar [aut, cre]",
         "Maintainer": "Nirwan Tandukar <ntanduk@ncsu.edu>",
         "Built": "R 4.3.3; ; 2026-11-27 23:10:10 UTC; unix"
+=======
+        "RemoteRef": "main",
+        "RemoteSha": "335cee248c01501bb7461bdae7088341649bb27f",
+        "GithubRepo": "BioDesignGPT",
+        "GithubUsername": "nirwan1265",
+        "GithubRef": "main",
+        "GithubSHA1": "335cee248c01501bb7461bdae7088341649bb27f"
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
       }
     },
     "survival": {
@@ -3268,8 +3322,17 @@
     }
   },
   "files": {
+<<<<<<< HEAD
+=======
+    "R/helpers.R": {
+      "checksum": "ed8548abe09103f57e90551962366889"
+    },
+    "R/teach.R": {
+      "checksum": "f0d462e56c758146e6849390928d945a"
+    },
+>>>>>>> 8fd29fe4e3c9012126fff7368494b19690296953
     "app.R": {
-      "checksum": "25d9b92d07b617d2066131adabce9c5a"
+      "checksum": "306aed940ac35cf4c942dd90e9b2c373"
     },
     "R/helpers.R": {
       "checksum": "1696910110d30083204ccecda17848b1"

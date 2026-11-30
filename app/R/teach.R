@@ -62,7 +62,15 @@ plan_table <- function(a, spec, book) {
       "In a greenhouse a block is a bench or a bench section; keep each block within one environment and record bench, row and column.")
   add("Model", spec$analysis$model %||% "", "Biodes (matches the design)", "Each term in the model is a source of variation the layout lets you estimate.")
   g <- paste(unlist(spec$analysis$goals), collapse = ", ")
-  add("Goal (the test that answers the question)", if (nzchar(g)) g else "treatment_effect", if (nzchar(g) && is.null(spec$assumptions[["analysis.goals"]])) "your text" else "Biodes default (the question did not say which comparison)",
+  im <- spec$analysis$intent
+  gsrc <- if (!is.null(im)) {
+    ev <- unique(unlist(lapply(im$goal_terms %||% list(), function(t) t$evidence)))
+    fs <- unlist(lapply(im$goal_terms %||% list(), function(t) paste0(t$factor, " (", t$role, ")")))
+    paste0("Biodes intent model, ", im$evidence_status %||% "", if (length(fs)) paste0(": ", paste(fs, collapse = " x ")) else "",
+           if (length(ev)) paste0(" from \"", paste(ev, collapse = "\", \""), "\"") else "",
+           if (identical(im$analysis_goal, "none_stated")) " (no goal stated; Biodes default)" else "")
+  } else if (nzchar(g) && is.null(spec$assumptions[["analysis.goals"]])) "your text (rules)" else "Biodes default (the question did not say which comparison)"
+  add("Goal (the test that answers the question)", if (nzchar(g)) g else "treatment_effect", gsrc,
       "Say what you want to know, e.g. 'which peaks change under low nitrogen' (treatment effect) or 'whether the nitrogen response differs between genotypes' (interaction).")
   if (has_pr && !is.na(pr$mreads_median))
     add("Sequencing depth", sprintf("%s M reads per library (published median)", fmt_num(pr$mreads_median)), "published studies (Biodes archive)",

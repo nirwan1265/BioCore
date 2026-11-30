@@ -29,6 +29,26 @@ planted truth and Bioana's results in one zip.
 | Bioana | data → analysis with published packages, scored against the truth | [Bioana](https://github.com/nirwan1265/Bioana) |
 | Biopaint | figures (in progress) | |
 
+## Deploy with the intent model (Hugging Face Spaces, free CPU)
+
+`space/` is a Docker Space: the Biodes intent model (`nirwan1265/biodes-intent-1.5b-r2`, GGUF, served by
+llama.cpp inside the container) plus this app. Biodes asks the model what the question asks for (the analysis
+goal and its factors); the Plan & parameters tab shows what the model read and from which words.
+
+```bash
+hf repo create nirwan1265/biodes-suite --repo-type space --space_sdk docker
+hf upload nirwan1265/biodes-suite space . --repo-type space
+```
+
+If Simitall or Bioana is private, add a `GITHUB_PAT` secret (Space settings, read-only token). A new model
+version: change `MODEL_REPO` / `MODEL_FILE` in `space/Dockerfile` and upload again. The first build takes
+20-30 minutes (llama.cpp and the Bioconductor engines compile).
+
+Run the same locally (Mac): `brew install llama.cpp`, download the `.gguf` and `prompt.json` from the model repo,
+`llama-server -m <file>.gguf -c 4096 --port 8080`, then in R
+`Sys.setenv(BIODES_INTENT_URL = "http://127.0.0.1:8080", BIODES_INTENT_PROMPT = "prompt.json")` before
+`shiny::runApp("app")`.
+
 ## Deploy (Posit Connect Cloud, free)
 
 1. Sign in at [connect.posit.cloud](https://connect.posit.cloud) with GitHub.

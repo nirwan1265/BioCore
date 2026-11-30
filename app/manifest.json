@@ -198,35 +198,6 @@
         "Built": "R 4.3.3; x86_64-pc-linux-gnu; 'Mon, 01 Apr 2024 18:33:06 +1100'; unix"
       }
     },
-    "TMB": {
-      "Source": "CRAN",
-      "Repository": null,
-      "description": {
-        "Package": "TMB",
-        "Type": "Package",
-        "Title": "Template Model Builder: A General Random Effect Tool Inspired by\n'ADMB'",
-        "Version": "1.9.10",
-        "Date": "2023-12-12",
-        "Authors@R": "c(person(\"Kasper\",\"Kristensen\",role=c(\"aut\",\"cre\",\"cph\"),email=\"kaskr@dtu.dk\"),\n             person(\"Brad\",\"Bell\",role=\"cph\"),\n             person(\"Hans\",\"Skaug\",role=\"ctb\"),\n             person(\"Arni\",\"Magnusson\",role=\"ctb\"),\n             person(\"Casper\",\"Berg\",role=\"ctb\"),\n             person(\"Anders\",\"Nielsen\",role=\"ctb\"),\n             person(\"Martin\",\"Maechler\",role=\"ctb\"),\n             person(\"Theo\",\"Michelot\",role=\"ctb\"),\n             person(\"Mollie\",\"Brooks\",role=\"ctb\"),\n             person(\"Alex\",\"Forrence\",role=\"ctb\"),\n             person(\"Christoffer\",\"Moesgaard Albertsen\",role=\"ctb\"),\n             person(\"Cole\",\"Monnahan\",role=\"ctb\") )",
-        "Maintainer": "Kasper Kristensen <kaskr@dtu.dk>",
-        "Author": "Kasper Kristensen [aut, cre, cph],\n  Brad Bell [cph],\n  Hans Skaug [ctb],\n  Arni Magnusson [ctb],\n  Casper Berg [ctb],\n  Anders Nielsen [ctb],\n  Martin Maechler [ctb],\n  Theo Michelot [ctb],\n  Mollie Brooks [ctb],\n  Alex Forrence [ctb],\n  Christoffer Moesgaard Albertsen [ctb],\n  Cole Monnahan [ctb]",
-        "Copyright": "See the file COPYRIGHTS",
-        "Description": "With this tool, a user should be able to quickly implement\n    complex random effect models through simple C++ templates. The package combines\n    'CppAD' (C++ automatic differentiation), 'Eigen' (templated matrix-vector\n    library) and 'CHOLMOD' (sparse matrix routines available from R) to obtain\n    an efficient implementation of the applied Laplace approximation with exact\n    derivatives. Key features are: Automatic sparseness detection, parallelism\n    through 'BLAS' and parallel user templates.",
-        "License": "GPL-2",
-        "URL": "https://github.com/kaskr/adcomp/wiki",
-        "BugReports": "https://github.com/kaskr/adcomp/issues",
-        "Depends": "R (>= 3.0.0)",
-        "Imports": "graphics, methods, stats, utils, Matrix (>= 1.6-1.1)",
-        "LinkingTo": "Matrix, RcppEigen",
-        "Suggests": "numDeriv, parallel",
-        "RoxygenNote": "7.2.3",
-        "NeedsCompilation": "yes",
-        "Packaged": "2023-12-12 14:28:28 UTC; kaskr",
-        "Repository": "CRAN",
-        "Date/Publication": "2023-12-12 16:40:09 UTC",
-        "Built": "R 4.3.3; x86_64-pc-linux-gnu; 'Wed, 24 Apr 2024 16:23:39 +0000'; unix"
-      }
-    },
     "agricolae": {
       "Source": "CRAN",
       "Repository": null,
@@ -977,36 +948,6 @@
         "Repository": "CRAN",
         "Date/Publication": "2023-10-12 11:40:02 UTC",
         "Built": "R 4.3.1; ; 'Tue, 17 Oct 2023 11:03:27 +0200'; unix"
-      }
-    },
-    "glmmTMB": {
-      "Source": "CRAN",
-      "Repository": null,
-      "description": {
-        "Package": "glmmTMB",
-        "Title": "Generalized Linear Mixed Models using Template Model Builder",
-        "Version": "1.1.8",
-        "Authors@R": "c(person(\"Mollie\",\"Brooks\",\n\t\tcomment=c(ORCID=\"0000-0001-6963-8326\"),\n\t\trole = c(\"aut\", \"cre\"),\n\t\temail = \"mollieebrooks@gmail.com\"),\n\tperson(\"Ben\",\"Bolker\", role=\"aut\",\n\t\tcomment=c(ORCID=\"0000-0002-2127-0443\")),\n\tperson(\"Kasper\",\"Kristensen\",role=\"aut\"),\n\tperson(\"Martin\",\"Maechler\", role=\"aut\",\n\t\tcomment=c(ORCID=\"0000-0002-8685-9910\")),\n\tperson(\"Arni\",\"Magnusson\", role=\"aut\",\n\t\tcomment=c(ORCID=\"0000-0003-2769-6741\")),\n\tperson(\"Maeve\",\"McGillycuddy\", role=\"ctb\"),\n\tperson(\"Hans\",\"Skaug\",role=\"aut\",\n\t        comment=c(ORCID=\"0000-0003-4235-2592\")),\n\tperson(\"Anders\",\"Nielsen\", role=\"aut\",\n\t\tcomment=c(ORCID=\"0000-0001-9683-9262\")),\n\tperson(\"Casper\",\"Berg\", role=\"aut\",\n\t\tcomment=c(ORCID=\"0000-0002-3812-5269\")),\n\tperson(\"Koen\",\"van Bentham\", role=\"aut\"),\n\tperson(\"Nafis\",\"Sadat\",role=\"ctb\",\n\t\tcomment=c(ORCID=\"0000-0001-5715-616X\")),\n\tperson(\"Daniel\",\"L\u00fcdecke\", role=\"ctb\",\n\t\tcomment=c(ORCID=\"0000-0002-8895-3206\")),\n\tperson(\"Russ\",\"Lenth\", role=\"ctb\"),\n\tperson(\"Joseph\", \"O'Brien\", role = \"ctb\",\n\t\tcomment = c(ORCID = \"0000-0001-9851-5077\")),\n\tperson(\"Charles J.\",\"Geyer\", role=\"ctb\"),\n\tperson(\"Mikael\",\"Jagan\", role=\"ctb\",\n\t\tcomment = c(ORCID = \"0000-0002-3542-2938\")),\n\tperson(\"Brenton\", \"Wiernik\", role=\"ctb\",\n\t\tcomment = c(ORCID = \"0000-0001-9560-6336\")),\n\tperson(\"Daniel B.\", \"Stouffer\", role=\"ctb\",\n\t\tcomment = c(ORCID = \"0000-0001-9436-9674\"))\n\t)",
-        "Description": "Fit linear and generalized linear mixed models with various\n    extensions, including zero-inflation. The models are fitted using maximum\n    likelihood estimation via 'TMB' (Template Model Builder). Random effects are\n    assumed to be Gaussian on the scale of the linear predictor and are integrated\n    out using the Laplace approximation. Gradients are calculated using automatic\n    differentiation.",
-        "License": "AGPL-3",
-        "Depends": "R (>= 3.2.0)",
-        "Imports": "methods, lme4 (>= 1.1-18.9000), Matrix, nlme,\nnumDeriv, mgcv",
-        "LinkingTo": "TMB, RcppEigen",
-        "Suggests": "knitr, rmarkdown, testthat, MASS, lattice, ggplot2 (>=\n2.2.1), mlmRev, bbmle (>= 1.0.19), pscl, coda, reshape2, car\n(>= 3.0.6), emmeans (>= 1.4), estimability, DHARMa, multcomp,\nMuMIn, effects (>= 4.0-1), dotwhisker, broom, broom.mixed,\nplyr, png, boot, texreg, xtable, huxtable, mvabund, parallel",
-        "SystemRequirements": "GNU make",
-        "VignetteBuilder": "knitr, rmarkdown",
-        "URL": "https://github.com/glmmTMB/glmmTMB",
-        "LazyData": "TRUE",
-        "BugReports": "https://github.com/glmmTMB/glmmTMB/issues",
-        "NeedsCompilation": "yes",
-        "Encoding": "UTF-8",
-        "RoxygenNote": "7.2.3",
-        "Packaged": "2023-10-07 11:50:39 UTC; molliebrooks",
-        "Author": "Mollie Brooks [aut, cre] (<https://orcid.org/0000-0001-6963-8326>),\n  Ben Bolker [aut] (<https://orcid.org/0000-0002-2127-0443>),\n  Kasper Kristensen [aut],\n  Martin Maechler [aut] (<https://orcid.org/0000-0002-8685-9910>),\n  Arni Magnusson [aut] (<https://orcid.org/0000-0003-2769-6741>),\n  Maeve McGillycuddy [ctb],\n  Hans Skaug [aut] (<https://orcid.org/0000-0003-4235-2592>),\n  Anders Nielsen [aut] (<https://orcid.org/0000-0001-9683-9262>),\n  Casper Berg [aut] (<https://orcid.org/0000-0002-3812-5269>),\n  Koen van Bentham [aut],\n  Nafis Sadat [ctb] (<https://orcid.org/0000-0001-5715-616X>),\n  Daniel L\u00fcdecke [ctb] (<https://orcid.org/0000-0002-8895-3206>),\n  Russ Lenth [ctb],\n  Joseph O'Brien [ctb] (<https://orcid.org/0000-0001-9851-5077>),\n  Charles J. Geyer [ctb],\n  Mikael Jagan [ctb] (<https://orcid.org/0000-0002-3542-2938>),\n  Brenton Wiernik [ctb] (<https://orcid.org/0000-0001-9560-6336>),\n  Daniel B. Stouffer [ctb] (<https://orcid.org/0000-0001-9436-9674>)",
-        "Maintainer": "Mollie Brooks <mollieebrooks@gmail.com>",
-        "Repository": "CRAN",
-        "Date/Publication": "2023-10-07 14:00:06 UTC",
-        "Built": "R 4.3.3; x86_64-pc-linux-gnu; 'Wed, 24 Apr 2024 18:35:10 +0000'; unix"
       }
     },
     "glue": {

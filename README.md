@@ -32,6 +32,59 @@ planted truth and Bioana's results in one zip.
 | Bioana | data → analysis with published packages, scored against the truth | [Bioana](https://github.com/nirwan1265/Bioana) |
 | Biopaint | figures (in progress) | |
 
+## How the app works
+
+```
+Your experiment (text) --> Biodes  (studyforge_ask: intent model + rules -> StudySpec; fill_layout_defaults;
+                                    layout_from_spec; write_design_package -> study folder)
+                       --> Simitall (simitall_from_biodes: data with planted effects, sim_truth.json)
+                       --> Bioana   (bioana_analyze: fits the design's model, scores what it recovered)
+```
+
+Everything runs in R on the server; the study folder (`study_spec.json`, `field_layout.csv`,
+`sample_metadata_template.tsv`, simulated data, `sim_truth.json`, Bioana results) is the hand-off between the tools
+and can be downloaded as a zip.
+
+**1 Design** (`app/app.R` design_ui, `app/R/editor.R`)
+- A grey line says whether the intent model read the question and what it read (goal, factors, response).
+- The design in one sentence (`design_sentence()`), then the model formula.
+- When a word can be read two ways (part of what is measured, or a factor that is varied) both readings are shown
+  and one click switches (`readings_ui`; Biodes keeps them in `analysis.readings`).
+- Biodes's questions, each with an answer box. "Add my answers and redesign" appends the answers to the experiment
+  text and designs again, so the answers are read like the rest of the text.
+- "Change the plan": every value Biodes used (factors and levels, goal, experimental unit, replicates, design,
+  outcome and type, expected proportions, smallest difference, SD, significance level, power), each with a short
+  explanation, its typical range and a chip for its source (your text, intent model, power calculation, Biodes
+  default, you set it). Changes are passed back as fixes (`studyforge_ask(fix = ...)`, `collect_fix()`), which win
+  over the text and the defaults.
+- The randomized layout, the sample sheet, and tabs for the replicate simulation (Simitall power sweep), setup risks
+  and Biodes's full output.
+
+**2 Simulate** (`app/R/sim_editor.R`)
+- What was simulated in one sentence; the planted effects as a table; the simulated data plot.
+- "Change the simulation": treatment effect, interaction, noise SD, baseline mean, attrition, and every setting of
+  the omics simulators (plain-English name, technical name, unit, typical range, the question to ask yourself).
+  Values go to `simitall_from_biodes(effect =, residual_sd =, interaction_effect =, params =)` or into
+  `study_spec.json` (baseline mean, attrition), then the data are simulated again.
+
+**3 Analyze**: what Bioana recovered against the planted truth, per data set, with every analysis choice and its
+source. (Not yet redesigned like the first two pages.)
+
+**Limits**: the app is as good as Biodes's reading of the text. The intent model reads the goal, the goal factors
+and the response; everything else comes from word rules, which miss new wordings (see "Current state" in the
+[Biodes README](https://github.com/nirwan1265/BioDesignGPT#current-state-read-this-first-2026-11-30)). Breeding
+schemes (selfing generations, crossing plans) are not designed yet.
+
+| file | what it does |
+|---|---|
+| `app/app.R` | UI, theme, the three steps, run_design / do_simulate / do_analyze |
+| `app/R/editor.R` | the editable design plan, source chips, design sentence, fixes |
+| `app/R/sim_editor.R` | the editable simulation, planted-effects table, re-simulation |
+| `app/R/teach.R`, `app/R/helpers.R` | tables and plots (layout, data sets, QC, recovery, parameters) |
+| `app/manifest.json` | packages and pinned commits for Posit Connect Cloud |
+| `intent_space/` | the Hugging Face Space serving the intent model (Gradio, ZeroGPU) |
+| `docs/index.html` | the short link nirwan1265.github.io/BioCore, forwarding to the live app |
+
 ## The intent model (Hugging Face Space, free ZeroGPU)
 
 Biodes asks the Biodes intent model what the question asks for (the analysis goal and its factors); the Plan &
@@ -45,7 +98,7 @@ Create it on huggingface.co (New Space, name `biodes-intent`, SDK Gradio, blank 
 hf upload nirwan1265/biodes-intent intent_space . --repo-type space
 ```
 
-A new model version: set the Space variable `MODEL_REPO` (e.g. `nirwan1265/biodes-intent-1.5b-r3`) and restart it.
+The Space serves `nirwan1265/biodes-intent-1.5b-r3` (Space variable `MODEL_REPO`); a new model version: change that variable and restart it.
 
 Run the model locally instead (Mac): `brew install llama.cpp`, download the `.gguf` and `prompt.json` from the
 model repo, `llama-server -m <file>.gguf -c 4096 --port 8080`, then in R

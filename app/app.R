@@ -240,6 +240,10 @@ server <- function(input, output, session) {
       div(class = "design-sentence", design_sentence(rv$spec, rv$book)),
       div(class = "design-model", "Model: ", code(spec$analysis$model %||% "")),
       ask_ui(rv$a),
+      if (file.exists(file.path(rv$dir, "population_plan.csv"))) card(fill = FALSE, card_header("Making the inbred lines, generation by generation"),
+        div(attr(studyforge::population_plan(rv$spec), "note")),
+        tableOutput("pop_plan"),
+        div(class = "prow-why", "Then the lines go to the trial laid out below. Change the generations, the number of lines or the starting point in the plan.")),
       plan_ui(rv$a, rv$spec, rv$book),
       layout_columns(col_widths = c(5, 7), fill = FALSE,
         card(fill = FALSE, card_header("Randomized layout"), plotOutput("layout_plot", height = "420px")),
@@ -259,6 +263,9 @@ server <- function(input, output, session) {
         nav_panel("Everything Biodes understood", verbatimTextOutput("biodes_print"))))
   })
   output$biodes_print <- renderPrint(print(rv$a))
+  output$pop_plan <- renderTable({
+    p <- utils::read.csv(file.path(rv$dir, "population_plan.csv"), check.names = FALSE)
+    names(p) <- c("Generation", "Grow", "Plants to grow", "What to do", "Expected homozygosity"); p }, striped = TRUE)
   output$layout_plot <- renderPlot(layout_plot(rv$book, rv$spec, input$seed), res = 96)
   output$book <- renderDT(dt(utils::head(rv$book, 200)))
   output$hazards <- renderDT({ h <- hazard_table(rv$a); req(h); dt(h, 10) })

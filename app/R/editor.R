@@ -69,8 +69,7 @@ editor_ui <- function(a, spec, book, fix) {
     x <- f[[i]]
     lv <- unlist(x$levels); if (!length(lv) && !is.null(x$n_levels)) lv <- paste0(x$name, "_", seq_len(x$n_levels))
     named <- length(unlist(x$levels)) > 0 && !all(grepl(paste0("^", x$name, "_[0-9]+$"), lv))
-    fa <- paste(unlist(spec$assumptions[[paste0("factors.", x$name)]]), collapse = "")
-    src <- if ("factors" %in% names(fix)) "you" else if (grepl("intent model", fa)) "model" else if (nzchar(fa)) "default" else if (named) "text" else "default"
+    src <- if ("factors" %in% names(fix)) "you" else if (nzchar(paste(unlist(spec$assumptions[[paste0("factors.", x$name)]]), collapse = ""))) "model" else if (named) "text" else "default"
     param_row(paste("Factor:", x$name),
               if (i == 1) "The first factor is the treatment the goal is about. Its first level is the reference every comparison is made against."
               else "Crossed with the factors above. Remove it if it is not something you compare.",
@@ -78,22 +77,7 @@ editor_ui <- function(a, spec, book, fix) {
                   checkboxInput(paste0("f_rm_", i), "Remove this factor", FALSE)),
               src, "Levels separated by commas, reference first. 2 to 6 levels is usual; more than 20 entries needs incomplete blocks.")
   })
-  pop <- spec$population %||% list()
-  pp <- tryCatch(studyforge::population_plan(spec), error = function(e) NULL)
-  pop_rows <- if (!is.null(pp)) list(
-    h4(class = "group-h", "Making the inbred lines"),
-    param_row("Generations of selfing", "How many times each line is selfed (or sib-mated) before the trial. 5 to 6 gives about 97 to 98% homozygous lines.",
-              numericInput("p_gen", NULL, num1(pop$generations), min = 1, max = 12, step = 1, width = "100%"),
-              value_source("population.generations", spec, fix), "4 to 8; each generation is one season unless you use off-season nurseries."),
-    param_row("Lines to reach the trial", "Inbred lines alive in the last generation; they become the entries of the trial.",
-              numericInput("p_lines", NULL, attr(pp, "lines"), min = 10, max = 5000, step = 10, width = "100%"),
-              value_source("population.lines", spec, fix), "QTL mapping: 150 to 300 lines; selecting new varieties: as many as the trial can hold."),
-    param_row("Starting point", "F1 of a cross between two parents, or S0 plants of one genotype or population.",
-              selectInput("p_start", NULL, c("F1 of a cross" = "F1", "S0: one genotype or population" = "S0"),
-                          selected = toupper(str1(pop$start) %||% "F1") %|e|% "F1", width = "100%"),
-              value_source("population.start", spec, fix), "Selfing one inbred genotype only keeps it as it is; segregating material is what makes new lines.")) else NULL
   tagList(
-    pop_rows,
     h4(class = "group-h", "What is compared"),
     factor_rows,
     param_row("Add a factor", "Something you vary on purpose (a treatment, genotype, dose, time). Leave empty to add nothing.",
@@ -143,7 +127,6 @@ editor_ui <- function(a, spec, book, fix) {
 }
 
 `%|na|%` <- function(x, y) if (is.null(x) || !length(x) || is.na(x)) y else x
-`%|e|%` <- function(x, y) if (is.null(x) || !length(x) || !nzchar(x)) y else x
 
 # the inputs that differ from what Biodes used become fixes; earlier fixes are kept
 collect_fix <- function(input, spec, book, fix) {
@@ -166,12 +149,6 @@ collect_fix <- function(input, spec, book, fix) {
   if (nzchar(nn) && length(nl) >= 2) { nf[[length(nf) + 1]] <- list(name = nn, levels = as.list(nl), n_levels = length(nl)); changed <- TRUE }
   if (changed) fix$factors <- nf
   # compared with what the inputs showed (the same fallbacks), so an untouched input is never a change
-  if (!is.null(input$p_gen)) {
-    pop <- spec$population %||% list()
-    set("population.generations", as.integer(input$p_gen), num1(pop$generations))
-    set("population.lines", as.integer(input$p_lines), num1(pop$lines) %|na|% num1(attr(tryCatch(studyforge::population_plan(spec), error = function(e) NULL), "lines")))
-    set("population.start", input$p_start, toupper(str1(pop$start)) %|e|% "F1")
-  }
   g0 <- str1(spec$analysis$goals); set("analysis.goals", input$p_goal, if (nzchar(g0)) g0 else "treatment_effect")
   eu <- spec$experimental_unit; eu <- if (is.list(eu)) str1(eu$name %||% eu$unit %||% eu) else str1(eu)
   set("experimental_unit", trimws(input$p_unit %||% ""), eu)

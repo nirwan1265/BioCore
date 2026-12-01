@@ -214,6 +214,31 @@ server <- function(input, output, session) {
           textInput(paste0("ans_", i), NULL, "", width = "100%", placeholder = "Your answer, in your own words"))),
         actionButton("answer_q", "Add my answers and redesign", class = "btn-warning mt-2"))
   }
+  # when Biodes keeps two readings of a word (measured as part of the response, or applied as a factor), both are
+  # shown and the user picks; switching passes the factor list of the other reading back to Biodes as a fix
+  readings_ui <- function(spec) {
+    rd <- rv$a$spec$analysis$readings
+    if (!length(rd)) return(NULL)
+    div(class = "ask", style = "border-color:#1e40af;background:#f3f6fd;",
+        h3(style = "color:#1e3a8a;", "Biodes can read your question two ways"),
+        lapply(seq_along(rd), function(i) { r <- rd[[i]]; r$used <- reading_now(r, if (is.null(rv$book)) rv$a$spec else rv$spec)
+          tagList(
+            div(class = "q", if (identical(r$used, "measured")) "Used now: " else "Other reading: ", r$measured),
+            div(class = "q", if (identical(r$used, "applied")) "Used now: " else "Other reading: ", r$applied),
+            actionButton(paste0("reading_", i), sprintf("Use the other reading (%s %s)", r$factor$name %||% "",
+                                                       if (identical(r$used, "measured")) "as a compared factor" else "as part of what you measure"),
+                         class = "btn-outline-primary mt-1 mb-2")) }))
+  }
+  # one handler per reading slot, made once; the reading in use is read from the current design at click time
+  reading_now <- function(r, spec) if ((r$factor$name %||% "") %in% vapply(spec$factors %||% list(), function(f) f$name %||% "", "")) "applied" else "measured"
+  for (i in 1:4) local({ k <- i
+    observeEvent(input[[paste0("reading_", k)]], {
+      r <- (rv$a$spec$analysis$readings %||% list())[k][[1]]; req(r)
+      cur <- rv$spec$factors %||% list(); nm <- vapply(cur, function(f) f$name %||% "", "")
+      rv$fix$factors <- if (reading_now(r, rv$spec) == "measured") c(cur, list(r$factor)) else cur[nm != (r$factor$name %||% "")]
+      run_design(TRUE)
+    }, ignoreInit = TRUE)
+  })
   plan_ui <- function(a, spec, book) {
     card(fill = FALSE, card_header("Change the plan"),
       div("Every value Biodes used. Change any of them and redesign; the chip shows where each value came from."),
@@ -231,7 +256,7 @@ server <- function(input, output, session) {
             strong("Biodes cannot lay this study out yet: "), rv$err,
             if (!isTRUE(input$defaults)) tagList(br(), br(), actionButton("use_defaults", "Use defaults for what's missing", class = "btn-primary")),
             if (isTRUE(input$defaults)) tagList(br(), "Answer the questions below, or add a factor in the plan, and redesign.")),
-        if (!is.null(rv$a)) tagList(ask_ui(rv$a), plan_ui(rv$a, rv$a$spec, NULL),
+        if (!is.null(rv$a)) tagList(readings_ui(rv$a$spec), ask_ui(rv$a), plan_ui(rv$a, rv$a$spec, NULL),
                                     tags$details(class = "mt-3", tags$summary("Everything Biodes understood"), verbatimTextOutput("biodes_print")))))
     }
     spec <- rv$spec
@@ -239,6 +264,7 @@ server <- function(input, output, session) {
       intent_line(rv$a),
       div(class = "design-sentence", design_sentence(rv$spec, rv$book)),
       div(class = "design-model", "Model: ", code(spec$analysis$model %||% "")),
+      readings_ui(rv$spec),
       ask_ui(rv$a),
       plan_ui(rv$a, rv$spec, rv$book),
       layout_columns(col_widths = c(5, 7), fill = FALSE,

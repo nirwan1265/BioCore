@@ -31,7 +31,7 @@ value_source <- function(path, spec, fix, has_value = TRUE) {
 }
 source_chip <- function(src) {
   lab <- c(you = "you set it", model = "intent model", power = "power calculation", published = "published studies",
-           default = "Biodes default", text = "your text", unset = "not set")[[src]]
+           default = "Biodes default", simdefault = "Simitall default", text = "your text", unset = "not set")[[src]]
   span(class = paste("src-chip src", src), lab)
 }
 

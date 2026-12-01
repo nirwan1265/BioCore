@@ -54,7 +54,7 @@ css <- "
 .src.text { background: #dcefe3; color: #1e5a3c; } .src.model { background: #dde7fc; color: #1e40af; }
 .src.default { background: #fbeccc; color: #7c3f06; } .src.power { background: #ece2fb; color: #5b21b6; }
 .src.published { background: #dcf0f5; color: #0e5a6e; } .src.you { background: #2f6b4f; color: #fff; }
-.src.unset { background: #e9ecea; color: #46564f; }
+.src.unset { background: #e9ecea; color: #46564f; } .src.simdefault { background: #fbeccc; color: #7c3f06; }
 .legend-chips .src-chip { margin-right: .35rem; }
 table.dataTable { font-size: .95rem; }
 @media (max-width: 900px) { .prow { grid-template-columns: 1fr; } .design-sentence { font-size: 1.25rem; } }
@@ -101,13 +101,14 @@ ui <- page_sidebar(
 )
 
 server <- function(input, output, session) {
-  rv <- reactiveValues(fix = list(), a = NULL, spec = NULL, book = NULL, dir = NULL, err = NULL, sim = NULL, res = NULL, step = 0, sweep = NULL, sweep_err = NULL)
+  rv <- reactiveValues(simn = 0, fix = list(), simfix = list(), a = NULL, spec = NULL, book = NULL, dir = NULL, err = NULL, sim = NULL, res = NULL, step = 0, sweep = NULL, sweep_err = NULL)
   root <- file.path(tempdir(), paste0("biocore_", session$token))
 
   observeEvent(input$ex, if (nzchar(input$ex)) updateTextAreaInput(session, "q", value = input$ex))
 
   run_design <- function(use_defaults, q = input$q) {
     rv$err <- NULL; rv$book <- NULL; rv$sim <- NULL; rv$res <- NULL; rv$step <- 0; rv$sweep <- NULL; rv$sweep_err <- NULL
+    rv$simfix <- list()
     withProgress(message = "Biodes is designing the study...", value = 0.3, {
       a <- tryCatch(studyforge_ask(q, fix = if (length(rv$fix)) rv$fix else NULL), error = function(e) e)
       if (inherits(a, "error")) { rv$err <- conditionMessage(a); return() }
@@ -152,17 +153,27 @@ server <- function(input, output, session) {
     rv$res <- NULL
     withProgress(message = "Simitall is simulating data for this design...", value = 0.4, {
       msgs <- character()
+      sf <- rv$simfix
+      apply_sim_spec(rv$dir, sf$spec)
       msg <- tryCatch(withCallingHandlers(
-        { utils::capture.output(simitall_from_biodes(rv$dir, seed = input$seed, n_genes = 1000)); msgs },
+        { utils::capture.output(simitall_from_biodes(rv$dir, seed = input$seed, n_genes = 1000, effect = sf$args$effect,
+                                                     residual_sd = sf$args$residual_sd, interaction_effect = sf$args$interaction_effect,
+                                                     params = if (length(sf$params)) sf$params else NULL)); msgs },
         message = function(m) { msgs <<- c(msgs, trimws(conditionMessage(m))); invokeRestart("muffleMessage") }),
         error = function(e) e)
       if (!inherits(msg, "error")) msg <- msgs
       if (inherits(msg, "error")) { showNotification(paste("Simitall:", conditionMessage(msg)), type = "error", duration = 15); return() }
-      rv$sim <- msg; rv$step <- 2
+      rv$sim <- msg; rv$step <- 2; rv$simn <- rv$simn + 1   # every view of the simulated files listens to simn
     })
     nav_select("tabs", "simulate")
   }
   observeEvent(input$simulate, do_simulate())
+  observeEvent(input$apply_sim, {
+    req(rv$step >= 2)
+    rv$simfix <- collect_simfix(input, rv$dir, rv$spec, rv$simfix)
+    do_simulate()
+  })
+  observeEvent(input$reset_sim, { rv$simfix <- list(); run_design(TRUE); do_simulate() })
   observeEvent(input$go_sim, do_simulate())
 
   do_analyze <- function() {
@@ -280,28 +291,39 @@ server <- function(input, output, session) {
 
   # ---- Simulate tab ----
   output$sim_ui <- renderUI({
-    if (rv$step < 2) return(div(class = "p-3 text-muted", "After designing, press ", strong("2. Simulate data"), ": Simitall fills the design with data whose true effects are known."))
+    if (rv$step < 2) return(div(class = "p-3", "After designing, press ", strong("2. Simulate data"), ": Simitall fills the design with data whose true effects are known."))
     ds <- datasets(rv$dir, assays_only = TRUE)
     outcome_written <- any(!is.na(sim_data(rv$dir)$meta$primary_outcome))
-    navset_underline(
-      nav_panel("Data",
-        div(class = "alert alert-success mt-2", paste(rv$sim, collapse = " ")),
-        card(card_header("What Simitall planted (the truth Bioana should recover)"), tags$style("#truth{white-space:pre-wrap;font-size:13px}"), verbatimTextOutput("truth")),
-        lapply(seq_along(ds), function(i) card(card_header(paste("Simulated", ds[[i]]$assay %||% ds[[i]]$id)),
-                                               verbatimTextOutput(paste0("ds_txt_", i)), plotOutput(paste0("ds_plot_", i), height = "340px"),
-                                               uiOutput(paste0("ds_qc_", i)))),
-        if (outcome_written) card(card_header("Simulated outcome"), plotOutput("sim_plot", height = "340px")),
-        card(card_header("Sample sheet with simulated values (first rows)"), DTOutput("sim_table")),
-        div(class = "mt-2", "Next: ", actionLink("go_ana", strong("analyze it and check what Bioana recovers →")))),
-      nav_panel("Parameters",
-        div(class = "text-muted small my-2", "Used = the value Simitall simulated with, and where it came from. Available = other knobs this simulator has, ",
-            "left at their defaults; say them in your text (or ask for them) to change the simulation."),
-        DTOutput("sim_params")))
+    pt <- planted_table(rv$dir)
+    tagList(
+      div(class = "design-sentence", sim_sentence(rv$dir, rv$spec)),
+      div(class = "design-model", "Bioana should find exactly what was planted; the next step checks it."),
+      layout_columns(col_widths = c(5, 7), fill = FALSE,
+        card(fill = FALSE, card_header("What Simitall planted"),
+             if (!is.null(pt)) tableOutput("planted") else verbatimTextOutput("truth"),
+             tags$details(tags$summary("Full simulation record"), tags$style("#truth_full{white-space:pre-wrap;font-size:13px}"), verbatimTextOutput("truth_full"))),
+        if (outcome_written) card(fill = FALSE, card_header("Simulated outcome by group"), plotOutput("sim_plot", height = "340px"))
+        else if (length(ds)) card(fill = FALSE, card_header(paste("Simulated", ds[[1]]$assay %||% ds[[1]]$id)),
+                                  verbatimTextOutput("ds_txt_1"), plotOutput("ds_plot_1", height = "320px"))),
+      card(fill = FALSE, card_header("Change the simulation"),
+        div("The values Simitall simulated with. Change any of them and simulate again; the chip shows where each came from."),
+        div(class = "legend-chips my-2", lapply(c("text", "power", "simdefault", "you"), source_chip)),
+        sim_editor_ui(rv$dir, rv$spec, rv$simfix),
+        div(class = "d-flex gap-2 mt-3",
+            actionButton("apply_sim", "Simulate again with these values", class = "btn-primary"),
+            if (length(unlist(rv$simfix))) actionButton("reset_sim", "Undo my changes", class = "btn-outline-secondary"))),
+      lapply(if (outcome_written) seq_along(ds) else seq_along(ds)[-1], function(i) card(fill = FALSE, card_header(paste("Simulated", ds[[i]]$assay %||% ds[[i]]$id)),
+                                               verbatimTextOutput(paste0("ds_txt_", i)), plotOutput(paste0("ds_plot_", i), height = "340px"))),
+      lapply(seq_along(ds), function(i) uiOutput(paste0("ds_qc_", i))),
+      card(fill = FALSE, card_header("Sample sheet with simulated values (first rows)"), DTOutput("sim_table")),
+      div(class = "my-3", actionButton("go_ana", "Next: analyze it and check what Bioana recovers", class = "btn-primary btn-lg")))
   })
-  output$truth <- renderText(paste(truth_lines(rv$dir), collapse = "\n"))
-  output$sim_plot <- renderPlot(sim_plot(rv$dir), res = 96)
+  output$planted <- renderTable({ rv$simn; planted_table(rv$dir) }, colnames = TRUE, striped = TRUE)
+  output$truth_full <- renderText({ rv$simn; paste(truth_lines(rv$dir), collapse = "\n") })
+  output$truth <- renderText({ rv$simn; paste(truth_lines(rv$dir), collapse = "\n") })
+  output$sim_plot <- renderPlot({ rv$simn; sim_plot(rv$dir) }, res = 96)
   observe({
-    req(rv$step >= 2)
+    req(rv$step >= 2); rv$simn
     ds <- datasets(rv$dir, assays_only = TRUE)
     for (i in seq_along(ds)) local({
       k <- i; x <- ds[[k]]
@@ -311,7 +333,7 @@ server <- function(input, output, session) {
     })
   })
   output$sim_table <- renderDT({
-    x <- sim_data(rv$dir)
+    rv$simn; x <- sim_data(rv$dir)
     t <- if (!is.null(x$counts)) cbind(gene = rownames(x$counts), x$counts)[1:min(200, nrow(x$counts)), ] else utils::head(x$meta[, colSums(!is.na(x$meta)) > 0, drop = FALSE], 200)
     dt(t)
   })

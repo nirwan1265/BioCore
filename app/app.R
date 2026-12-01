@@ -28,12 +28,43 @@ examples <- c(
     "rnaseq arabidopsis in low nitrogen experiment. design it.")
 
 green <- "#2f6b4f"
-theme <- bs_theme(version = 5, primary = green, base_font = font_collection("system-ui", "-apple-system", "Segoe UI", "Helvetica", "Arial", "sans-serif"))
+theme <- bs_theme(version = 5, primary = green, fg = "#1b2a24", bg = "#ffffff", "font-size-base" = "1.0625rem",
+                  base_font = font_collection(font_google("Source Sans 3", wght = c(400, 600, 700), local = FALSE),
+                                              "system-ui", "-apple-system", "Segoe UI", "Helvetica", "Arial", "sans-serif"))
+css <- "
+.text-muted, .form-text { color: #46564f !important; }
+.bslib-sidebar-layout > .sidebar { background: #f3f6f4; }
+.nav-pills .nav-link { font-weight: 600; font-size: 1.05rem; color: #1b2a24; }
+.nav-pills .nav-link.active { background: #2f6b4f; color: #fff; }
+.card-header { font-weight: 700; font-size: 1.05rem; background: #f3f6f4; color: #1b2a24; }
+.intent-line { background: #eef4f0; border-left: 4px solid #2f6b4f; padding: .5rem .8rem; margin-bottom: .9rem; }
+.design-sentence { font-size: 1.5rem; font-weight: 600; line-height: 1.3; max-width: 60ch; margin: .2rem 0 .4rem; }
+.design-model { color: #46564f; margin-bottom: 1.1rem; }
+.ask { border: 2px solid #b45309; background: #fffaf2; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+.ask h3 { font-size: 1.2rem; font-weight: 700; color: #7c2d12; margin-bottom: .2rem; }
+.ask .q { font-weight: 600; margin: .8rem 0 .25rem; max-width: 75ch; }
+.prow { display: grid; grid-template-columns: minmax(170px, 1.15fr) minmax(170px, 1fr) minmax(170px, 1fr);
+        gap: .5rem 1.25rem; padding: .7rem 0; border-bottom: 1px solid #dde5e0; align-items: start; }
+.prow .form-group, .prow .shiny-input-container { margin-bottom: 0; }
+.prow-name { font-weight: 700; }
+.prow-why, .prow-range { font-size: .9rem; color: #3b4a43; line-height: 1.35; }
+.prow-range { margin-top: .35rem; }
+.group-h { font-size: 1.1rem; font-weight: 700; color: #2f6b4f; margin: 1.3rem 0 .2rem; }
+.src-chip { display: inline-block; font-size: .8rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; }
+.src.text { background: #dcefe3; color: #1e5a3c; } .src.model { background: #dde7fc; color: #1e40af; }
+.src.default { background: #fbeccc; color: #7c3f06; } .src.power { background: #ece2fb; color: #5b21b6; }
+.src.published { background: #dcf0f5; color: #0e5a6e; } .src.you { background: #2f6b4f; color: #fff; }
+.src.unset { background: #e9ecea; color: #46564f; }
+.legend-chips .src-chip { margin-right: .35rem; }
+table.dataTable { font-size: .95rem; }
+@media (max-width: 900px) { .prow { grid-template-columns: 1fr; } .design-sentence { font-size: 1.25rem; } }
+"
 
 ui <- page_sidebar(
   title = div(strong("BioCore"), span(class = "text-muted ms-2 fs-6", "design → simulate → analyze, in plain English")),
   theme = theme,
   fillable = FALSE,
+  tags$head(tags$style(HTML(css))),
   sidebar = sidebar(
     width = 380,
     textAreaInput("q", "Your experiment", value = examples[[1]], rows = 9, width = "100%",
@@ -50,11 +81,11 @@ ui <- page_sidebar(
         "Everything runs in R on the server. The folder holds the design, layout, metadata sheet, simulated data, ",
         "the planted truth and Bioana's results.")
   ),
-  navset_card_underline(
+  navset_card_pill(
     id = "tabs",
-    nav_panel("Design", value = "design", uiOutput("design_ui")),
-    nav_panel("Simulate", value = "simulate", uiOutput("sim_ui")),
-    nav_panel("Analyze", value = "analyze", uiOutput("ana_ui")),
+    nav_panel("1  Design", value = "design", uiOutput("design_ui")),
+    nav_panel("2  Simulate", value = "simulate", uiOutput("sim_ui")),
+    nav_panel("3  Analyze", value = "analyze", uiOutput("ana_ui")),
     nav_panel("About", value = "about",
               div(class = "p-2",
                   tags$img(src = "bio_suite.svg", style = "max-width: 900px; width: 100%;"),
@@ -70,15 +101,15 @@ ui <- page_sidebar(
 )
 
 server <- function(input, output, session) {
-  rv <- reactiveValues(a = NULL, spec = NULL, book = NULL, dir = NULL, err = NULL, sim = NULL, res = NULL, step = 0, sweep = NULL, sweep_err = NULL)
+  rv <- reactiveValues(fix = list(), a = NULL, spec = NULL, book = NULL, dir = NULL, err = NULL, sim = NULL, res = NULL, step = 0, sweep = NULL, sweep_err = NULL)
   root <- file.path(tempdir(), paste0("biocore_", session$token))
 
   observeEvent(input$ex, if (nzchar(input$ex)) updateTextAreaInput(session, "q", value = input$ex))
 
-  run_design <- function(use_defaults) {
+  run_design <- function(use_defaults, q = input$q) {
     rv$err <- NULL; rv$book <- NULL; rv$sim <- NULL; rv$res <- NULL; rv$step <- 0; rv$sweep <- NULL; rv$sweep_err <- NULL
     withProgress(message = "Biodes is designing the study...", value = 0.3, {
-      a <- tryCatch(studyforge_ask(input$q), error = function(e) e)
+      a <- tryCatch(studyforge_ask(q, fix = if (length(rv$fix)) rv$fix else NULL), error = function(e) e)
       if (inherits(a, "error")) { rv$err <- conditionMessage(a); return() }
       rv$a <- a
       s <- fill_layout_defaults(a$spec, reps = isTRUE(use_defaults), practice = a$practice)
@@ -87,12 +118,33 @@ server <- function(input, output, session) {
       if (inherits(book, "error")) { rv$err <- conditionMessage(book); return() }
       d <- file.path(root, "study"); unlink(d, recursive = TRUE); dir.create(d, recursive = TRUE)
       write_design_package(book, s, d)
+      # the final plan (goals and model filled in) is what the page shows and edits
+      rv$spec <- read_json_list(file.path(d, "study_spec.json")) %||% s
       rv$book <- book; rv$dir <- d; rv$step <- 1
       r0 <- as.integer(s$design$reps %||% 3)
       updateTextInput(session, "sweep_reps", value = paste(sort(unique(pmax(2L, c(2L, r0, r0 + 2L, 2L * r0)))), collapse = ", "))
     })
   }
-  observeEvent(input$design, run_design(input$defaults))
+  observeEvent(input$design, { rv$fix <- list(); run_design(input$defaults) })
+  # changes made in "Change the plan" go back to Biodes as fixes and win over the text and the defaults
+  observeEvent(input$apply_edits, {
+    req(rv$a)
+    rv$fix <- collect_fix(input, rv$spec %||% rv$a$spec, rv$book, rv$fix)
+    run_design(TRUE)
+  })
+  observeEvent(input$reset_edits, { rv$fix <- list(); run_design(TRUE) })
+  # answers to Biodes's questions are added to the experiment text, then the text is read again
+  observeEvent(input$answer_q, {
+    req(rv$a)
+    qs <- question_list(rv$a)
+    ans <- vapply(seq_along(qs), function(i) trimws(input[[paste0("ans_", i)]] %||% ""), "")
+    ans <- ans[nzchar(ans)]
+    if (!length(ans)) { showNotification("Type an answer under at least one question first.", type = "warning"); return() }
+    ans <- ifelse(grepl("[.!?]$", ans), ans, paste0(ans, "."))
+    q <- paste(trimws(input$q), paste(ans, collapse = " "))
+    updateTextAreaInput(session, "q", value = q)
+    run_design(TRUE, q = q)
+  })
   observeEvent(input$use_defaults, { updateCheckboxInput(session, "defaults", value = TRUE); run_design(TRUE) })
 
   do_simulate <- function() {
@@ -138,52 +190,67 @@ server <- function(input, output, session) {
                 if (length(fs)) paste0("; factors ", paste(fs, collapse = ", ")) else "; no factors",
                 if (nzchar(im$response$name %||% "")) paste0("; response ", im$response$name) else "")
       }
-    div(class = "small text-muted mb-2", msg)
+    div(class = "intent-line", msg)
+  }
+  # Biodes's open questions, each with an answer box; answering adds the answers to the text and designs again
+  ask_ui <- function(a) {
+    qs <- question_list(a)
+    if (!length(qs)) return(NULL)
+    div(class = "ask",
+        h3(sprintf("Biodes needs %d answer%s", length(qs), if (length(qs) == 1) "" else "s")),
+        div("Each answer can change the design. Unanswered ones use the defaults listed in the plan below."),
+        lapply(seq_along(qs), function(i) tagList(div(class = "q", qs[[i]]),
+          textInput(paste0("ans_", i), NULL, "", width = "100%", placeholder = "Your answer, in your own words"))),
+        actionButton("answer_q", "Add my answers and redesign", class = "btn-warning mt-2"))
+  }
+  plan_ui <- function(a, spec, book) {
+    card(fill = FALSE, card_header("Change the plan"),
+      div("Every value Biodes used. Change any of them and redesign; the chip shows where each value came from."),
+      div(class = "legend-chips my-2", lapply(c("text", "model", "power", "default", "you"), source_chip)),
+      editor_ui(a, spec, book, rv$fix),
+      div(class = "d-flex gap-2 mt-3",
+          actionButton("apply_edits", "Apply changes and redesign", class = "btn-primary"),
+          if (length(rv$fix)) actionButton("reset_edits", "Undo my changes", class = "btn-outline-secondary")))
   }
   output$design_ui <- renderUI({
-    if (is.null(rv$a) && is.null(rv$err)) return(div(class = "p-3 text-muted", "Describe an experiment on the left and press ", strong("1. Design it"), "."))
+    if (is.null(rv$a) && is.null(rv$err)) return(div(class = "p-3", "Describe an experiment on the left and press ", strong("1. Design it"), "."))
     if (!is.null(rv$err)) {
       return(div(class = "p-2", if (!is.null(rv$a)) intent_line(rv$a),
         div(class = "alert alert-warning",
-            strong("Biodes could not lay this study out yet: "), rv$err,
+            strong("Biodes cannot lay this study out yet: "), rv$err,
             if (!isTRUE(input$defaults)) tagList(br(), br(), actionButton("use_defaults", "Use defaults for what's missing", class = "btn-primary")),
-            if (isTRUE(input$defaults)) tagList(br(), "Add the missing detail (for example the treatments being compared) to your text and design again.")),
-        if (!is.null(rv$a)) tagList(h5("What Biodes understood and would ask"), verbatimTextOutput("biodes_print"))))
+            if (isTRUE(input$defaults)) tagList(br(), "Answer the questions below, or add a factor in the plan, and redesign.")),
+        if (!is.null(rv$a)) tagList(ask_ui(rv$a), plan_ui(rv$a, rv$a$spec, NULL),
+                                    tags$details(class = "mt-3", tags$summary("Everything Biodes understood"), verbatimTextOutput("biodes_print")))))
     }
-    tagList(intent_line(rv$a), navset_underline(
-      nav_panel("Design",
-        layout_columns(col_widths = c(5, 7),
-          card(card_header("The design"), tableOutput("facts")),
-          card(card_header("Randomized layout"), plotOutput("layout_plot", height = "380px"))),
-        card(card_header("Field book / sample sheet (first 200 rows)"), DTOutput("book")),
-        div(class = "mt-2", "Next: ", actionLink("go_sim", strong("simulate data for this design →")))),
-      nav_panel("Plan & parameters",
-        div(class = "text-muted small my-2", "Every value in this design, where it came from, and what else you could choose. ",
-            "Change any of them by saying so in your text and designing again."),
-        DTOutput("plan")),
-      nav_panel("Replicates (by simulation)",
-        div(class = "my-2", "Simitall simulates this experiment many times at each replicate count, Bioana analyses every copy, ",
-            "and the curve shows how often the goal is detected. This is how to choose the number of replicates."),
-        layout_columns(col_widths = c(4, 4, 4),
-          textInput("sweep_reps", "Replicate counts to try", "2, 3, 4, 6"),
-          numericInput("sweep_nsim", "Simulated experiments per count", 5, min = 2, max = 50),
-          div(style = "margin-top: 32px;", actionButton("sweep", "Run the replicate simulation", class = "btn-primary"))),
-        uiOutput("sweep_ui")),
-      nav_panel("Setup risks", div(class = "text-muted small my-2", "Known problems for this kind of setup, what to do about each, and what to record. Each comes with its source."),
-                DTOutput("hazards")),
-      nav_panel("Questions to answer", div(class = "text-muted small my-2", "Answering these in your text changes the design. Biodes used defaults for the ones you did not answer."),
-                uiOutput("questions")),
-      nav_panel("Full Biodes output", verbatimTextOutput("biodes_print"))))
+    spec <- rv$spec
+    tagList(
+      intent_line(rv$a),
+      div(class = "design-sentence", design_sentence(rv$spec, rv$book)),
+      div(class = "design-model", "Model: ", code(spec$analysis$model %||% "")),
+      ask_ui(rv$a),
+      plan_ui(rv$a, rv$spec, rv$book),
+      layout_columns(col_widths = c(5, 7), fill = FALSE,
+        card(fill = FALSE, card_header("Randomized layout"), plotOutput("layout_plot", height = "420px")),
+        card(fill = FALSE, card_header("Sample sheet (first 200 rows)"), DTOutput("book"))),
+      div(class = "my-3", actionButton("go_sim", "Next: simulate data for this design", class = "btn-primary btn-lg")),
+      navset_card_pill(
+        nav_panel("Replicates by simulation",
+          div(class = "my-2", "Simitall simulates this experiment many times at each replicate count, Bioana analyses every copy, ",
+              "and the curve shows how often the goal is detected. Use it to choose the number of replicates."),
+          layout_columns(col_widths = c(4, 4, 4),
+            textInput("sweep_reps", "Replicate counts to try", "2, 3, 4, 6"),
+            numericInput("sweep_nsim", "Simulated experiments per count", 5, min = 2, max = 50),
+            div(style = "margin-top: 32px;", actionButton("sweep", "Run the replicate simulation", class = "btn-primary"))),
+          uiOutput("sweep_ui")),
+        nav_panel("Setup risks", div(class = "my-2", "Known problems for this kind of setup, what to do about each, and what to record, with sources."),
+                  DTOutput("hazards")),
+        nav_panel("Everything Biodes understood", verbatimTextOutput("biodes_print"))))
   })
   output$biodes_print <- renderPrint(print(rv$a))
-  output$facts <- renderTable(design_facts(read_json_list(file.path(rv$dir, "study_spec.json")) %||% rv$spec, rv$book), colnames = FALSE)
   output$layout_plot <- renderPlot(layout_plot(rv$book, rv$spec, input$seed), res = 96)
   output$book <- renderDT(dt(utils::head(rv$book, 200)))
-  output$plan <- renderDT(datatable(plan_table(rv$a, read_json_list(file.path(rv$dir, "study_spec.json")) %||% rv$spec, rv$book), rownames = FALSE,
-                                    options = list(dom = "t", pageLength = 50, scrollX = TRUE)) |>
-                            formatStyle("from", backgroundColor = styleEqual(c("your text"), c("#e8f3ec"), default = "#fff7e0")))
   output$hazards <- renderDT({ h <- hazard_table(rv$a); req(h); dt(h, 10) })
-  output$questions <- renderUI(tags$ol(lapply(question_list(rv$a), tags$li)))
 
   observeEvent(input$sweep, {
     if (rv$step < 1) { showNotification("Design the study first.", type = "warning"); return() }

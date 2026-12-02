@@ -84,6 +84,22 @@ body { background: var(--bg); }
 .ask h3 { font-size: 1.2rem; font-weight: 700; color: var(--amber); margin-bottom: .2rem; }
 .ask .q { font-weight: 600; margin: .8rem 0 .25rem; max-width: 75ch; }
 .ask.alt { border-color: var(--sky); background: rgba(147,182,242,.07); }
+.ask.rep { border-color: var(--leaf); background: rgba(143,207,166,.06); }
+.ask.rep h3 { color: var(--leaf); }
+.rep-note { color: var(--muted); margin-bottom: .6rem; max-width: 75ch; }
+.rep-q { font-weight: 600; margin: 1rem 0 .4rem; display: flex; align-items: baseline; gap: .55rem; }
+.rep-num { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 999px;
+  background: var(--leaf); color: #13201a; font-size: .85rem; font-weight: 700; flex: none; }
+.rep-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.rep-row .shiny-input-container { margin-bottom: 0; }
+.rep-inline { color: var(--muted); }
+.ask.rep .radio label, .ask.rep .form-check-label { color: var(--fg); }
+.ask.rep .shiny-input-radiogroup { width: 100% !important; max-width: 75ch; }
+.rep-explain { margin-top: 1.1rem; padding: .9rem 1.1rem; border-left: 3px solid var(--leaf); background: var(--surface); border-radius: 0 10px 10px 0; max-width: 85ch; }
+.rep-explain p { margin: .35rem 0; line-height: 1.5; }
+.rep-n { font-size: 1.35rem; font-weight: 700; color: var(--leaf); margin-bottom: .3rem; }
+.rep-unit { font-size: 1rem; font-weight: 400; color: var(--muted); margin-left: .5rem; }
+.rep-warn { color: var(--amber); }
 .ask.alt h3 { color: var(--sky); }
 .alert-warning { background: rgba(226,176,98,.1); border-color: var(--amber); color: var(--fg); }
 .prow { display: grid; grid-template-columns: minmax(170px, 1.15fr) minmax(170px, 1fr) minmax(170px, 1fr);
@@ -195,6 +211,25 @@ server <- function(input, output, session) {
     run_design(TRUE)
   })
   observeEvent(input$reset_edits, { rv$fix <- list(); run_design(TRUE) })
+  # "What counts as a replicate here?": the explanation follows the answers live; applying them writes the unit,
+  # replicates, subsamples, measured unit and repeated factor into the design as fixes and redesigns
+  output$rep_explain <- renderUI(replicate_explanation_ui(input))
+  observeEvent(input$rep_apply, {
+    req(rv$a)
+    r <- tryCatch(do.call(explain_replication, replicate_answers(input)), error = function(e) e)
+    if (inherits(r, "error")) { showNotification(conditionMessage(r), type = "warning"); return() }
+    # an unreplicated study cannot be analysed, and Biodes would lay out its minimum instead of what was asked:
+    # say so and keep the current design rather than show a layout that does not match the answers
+    if (r$n_independent < 2) {
+      showNotification(sprintf("With %d independent %s per group there is nothing to compare against. Add more %s units per group (at least 2, better 3 or more), then redesign.",
+                               r$n_independent, r$analysis_unit, trimws(input$rep_unit)), type = "warning", duration = 12)
+      return()
+    }
+    f <- rv$fix
+    for (nm in names(r$fix)) f[[nm]] <- r$fix[[nm]]
+    rv$fix <- f
+    run_design(TRUE)
+  })
   # answers to Biodes's questions are added to the experiment text, then the text is read again
   observeEvent(input$answer_q, {
     req(rv$a)
@@ -345,6 +380,7 @@ server <- function(input, output, session) {
       intent_line(rv$a),
       div(class = "design-sentence", design_sentence(rv$spec, rv$book)),
       div(class = "design-model", "Model: ", code(spec$analysis$model %||% "")),
+      replicate_ui(spec, rv$fix),
       readings_ui(rv$spec),
       ask_ui(rv$a),
       plan_ui(rv$a, rv$spec, rv$book),

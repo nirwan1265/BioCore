@@ -43,6 +43,8 @@ body { background: var(--bg); }
 .navbar-brand { font-weight: 700; letter-spacing: .01em; }
 .zip-item { display: flex; align-items: center; height: 100%; }
 .zip-item .btn { border-radius: 999px; padding: .25rem .9rem; }
+.report-link { color: var(--amber); font-weight: 600; font-size: .95rem; margin-right: .4rem; text-decoration: none; }
+.report-link:hover { text-decoration: underline; color: var(--amber); }
 .navbar .nav-link { font-weight: 600; color: var(--muted); }
 .navbar .nav-link.active, .navbar .nav-link:hover { color: var(--fg); }
 .navbar .nav-link.active { box-shadow: inset 0 -2px 0 var(--leaf); }
@@ -155,6 +157,7 @@ ui <- page_navbar(
                 p(class = "text-center text-muted small", "Everything runs in R on the server. The study folder holds the design, layout, ",
                   "metadata sheet, simulated data, the planted truth and Bioana's results."))),
   nav_spacer(),
+  nav_item(uiOutput("report", class = "zip-item")),
   nav_item(div(class = "zip-item", downloadButton("zip", "Study folder (.zip)", class = "btn-outline-secondary btn-sm")))
 )
 
@@ -252,6 +255,19 @@ server <- function(input, output, session) {
     div(class = "hero", h1("BioCore"),
         p("Ask any research question in plain English. Biodes designs the experiment, Simitall simulates data for it, ",
           "and Bioana analyses that data to show whether the design can find what you are looking for."))
+  })
+  # "Report a problem": opens an email with the question, what Biodes made of it and the page, already filled in.
+  # The address comes from BIOCORE_REPORT_EMAIL when set (Posit Connect variables), so it can change without a code edit.
+  output$report <- renderUI({
+    to <- Sys.getenv("BIOCORE_REPORT_EMAIL", "tandukar.nirwan@gmail.com")
+    q <- trimws(input$q %||% "")
+    made <- if (!is.null(rv$err)) paste("Error:", rv$err) else if (!is.null(rv$book)) design_sentence(rv$spec, rv$book) else "(not designed yet)"
+    body <- paste0("My question:\n", substr(q, 1, 1200), "\n\nWhat BioCore made of it:\n", substr(made, 1, 400),
+                   "\n\nPage: ", input$tabs %||% "design", " | step reached: ", rv$step, " | seed: ", input$seed,
+                   "\n\nWhat looked wrong or what I expected instead:\n\n")
+    enc <- function(x) utils::URLencode(x, reserved = TRUE)
+    tags$a(class = "report-link", href = sprintf("mailto:%s?subject=%s&body=%s", to, enc("BioCore problem report"), enc(body)),
+           target = "_blank", "Report a problem")
   })
   # ---- Design tab ----
   dt <- function(x, n = 8) datatable(x, rownames = FALSE, options = list(pageLength = n, scrollX = TRUE, dom = "tip"))

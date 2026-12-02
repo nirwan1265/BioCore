@@ -171,18 +171,24 @@ collect_fix <- function(input, spec, book, fix) {
 }
 
 # the design in one plain sentence: the first thing on the page
+# readable design names come from Biodes's own design catalog, so every design Biodes can lay out has one
+design_names <- local({
+  f <- system.file("registry", "design_catalog.json", package = "studyforge")
+  d <- if (nzchar(f)) jsonlite::fromJSON(f, simplifyVector = FALSE)$designs else list()
+  # built when the file is sourced, before helpers.R defines %||%, so plain if() here
+  ids <- vapply(d, function(x) if (is.null(x$id)) "" else x$id, "")
+  stats::setNames(vapply(d, function(x) if (is.null(x$name)) x$id else x$name, ""), ids)
+})
 design_sentence <- function(spec, book) {
   d <- attr(book, "design") %||% "randomized"
-  names <- c(rcbd = "A randomized complete block design", crd = "A completely randomized design", factorial = "A factorial design in blocks",
-             factorial_crd = "A factorial design without blocks", split = "A split-plot design", alpha = "An alpha-lattice design",
-             augmented = "An augmented design", single_group = "One group of units", regression = "A regression design")
+  dn <- if (d %in% names(design_names)) design_names[[d]] else paste("Design:", gsub("_", " ", d))
   f <- spec$factors %||% list()
   fs <- vapply(f, function(x) sprintf("%s (%s)", x$name, paste(unlist(x$levels) %||% paste(x$n_levels, "levels"), collapse = ", ")), "")
   eu <- spec$experimental_unit; eu <- if (is.list(eu)) str1(eu$name %||% eu$unit %||% eu) else str1(eu)
   nb <- length(unique(book$block %||% 1))
   g <- str1(spec$analysis$goals)
   gl <- names(goal_choices)[match(g, goal_choices)]
-  sprintf("%s: %d units%s%s, comparing %s, %s replicate%s each.%s", names[[d]] %||% paste("A", d, "design"), nrow(book),
+  sprintf("%s: %d units%s%s, comparing %s, %s replicate%s each.%s", dn, nrow(book),
           if (nb > 1) sprintf(" in %d blocks", nb) else "",
           if (nzchar(eu)) paste0(" (unit: ", eu, ")") else "",
           if (length(fs)) paste(fs, collapse = " x ") else "no treatment",

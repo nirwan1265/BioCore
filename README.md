@@ -20,7 +20,7 @@ remotes::install_github(c("nirwan1265/BioDesignGPT", "nirwan1265/simitall", "nir
 shiny::runGitHub("BioCore", "nirwan1265", subdir = "app")
 ```
 
-Type an experiment (or pick an example), then press **1. Design it**, **2. Simulate data**, **3. Analyze**.
+Type an experiment in the box in the middle of the page (or pick one from **Start from an example...** above it) and press **Design it** or Enter. Then use **Next: simulate data** and **Next: analyze it** at the bottom of each page. The study folder downloads from the top bar.
 Anything the text does not say (for example the number of replicates) is filled with a stated default and listed
 on the page. **Download the study folder** gives the design, randomized layout, sample sheet, simulated data, the
 planted truth and Bioana's results in one zip.

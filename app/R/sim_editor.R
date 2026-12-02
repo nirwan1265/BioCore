@@ -45,9 +45,9 @@ planted_table <- function(d) {
 sim_sentence <- function(d, spec) {
   tr <- sim_truth(d)
   if (is.null(tr)) return("")
-  plain <- c(rcbd = "randomized complete block", crd = "completely randomized", factorial = "factorial", factorial_crd = "factorial",
-             split = "split-plot", alpha = "alpha-lattice", augmented = "augmented", single_group = "one-group", regression = "regression")
-  tr$design <- plain[[tr$design %||% ""]] %||% tr$design
+  # readable name from Biodes's design catalog (design_names, editor.R), so every design has one
+  d0 <- tr$design %||% ""
+  tr$design <- if (d0 %in% names(design_names)) sub(" design$", "", tolower(design_names[[d0]])) else gsub("_", " ", d0)
   n <- nrow(as.data.frame(utils::read.csv(file.path(d, "field_layout.csv"))))
   sub <- as.integer(tr$subsamples_per_unit %||% 1)
   design <- tr$design %||% ""

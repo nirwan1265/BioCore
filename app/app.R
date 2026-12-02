@@ -27,77 +27,135 @@ examples <- c(
   "Short prompt (Biodes fills the rest with defaults)" =
     "rnaseq arabidopsis in low nitrogen experiment. design it.")
 
-green <- "#2f6b4f"
-theme <- bs_theme(version = 5, primary = green, fg = "#1b2a24", bg = "#ffffff", "font-size-base" = "1.0625rem",
+# ---- look: dark, one centred column; the question box is the centre of the page ----
+pal <- list(bg = "#1a211e", surface = "#212a26", raised = "#29342f", line = "#36433d",
+            fg = "#e3ebe6", muted = "#a2b3aa", leaf = "#8fcfa6", amber = "#e2b062", sky = "#93b6f2")
+theme <- bs_theme(version = 5, bg = pal$bg, fg = pal$fg, primary = pal$leaf, secondary = pal$muted,
+                  "font-size-base" = "1.0625rem", "border-color" = pal$line, "card-bg" = pal$surface,
+                  "input-bg" = pal$raised, "input-border-color" = pal$line, "link-color" = pal$leaf,
                   base_font = font_collection(font_google("Source Sans 3", wght = c(400, 600, 700), local = FALSE),
                                               "system-ui", "-apple-system", "Segoe UI", "Helvetica", "Arial", "sans-serif"))
-css <- "
-.text-muted, .form-text { color: #46564f !important; }
-.bslib-sidebar-layout > .sidebar { background: #f3f6f4; }
-.nav-pills .nav-link { font-weight: 600; font-size: 1.05rem; color: #1b2a24; }
-.nav-pills .nav-link.active { background: #2f6b4f; color: #fff; }
-.card-header { font-weight: 700; font-size: 1.05rem; background: #f3f6f4; color: #1b2a24; }
-.intent-line { background: #eef4f0; border-left: 4px solid #2f6b4f; padding: .5rem .8rem; margin-bottom: .9rem; }
+css_vars <- paste0(":root { ", paste0("--", names(pal), ":", unlist(pal), ";", collapse = " "), " }")
+css <- paste0(css_vars, "
+body { background: var(--bg); }
+.text-muted, .form-text { color: var(--muted) !important; }
+.navbar { background: var(--bg) !important; border-bottom: 1px solid var(--line); }
+.navbar-brand { font-weight: 700; letter-spacing: .01em; }
+.zip-item { display: flex; align-items: center; height: 100%; }
+.zip-item .btn { border-radius: 999px; padding: .25rem .9rem; }
+.navbar .nav-link { font-weight: 600; color: var(--muted); }
+.navbar .nav-link.active, .navbar .nav-link:hover { color: var(--fg); }
+.navbar .nav-link.active { box-shadow: inset 0 -2px 0 var(--leaf); }
+.page-col { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem 3rem; }
+/* the question box */
+.hero { max-width: 820px; margin: 9vh auto 1.6rem; }
+.hero h1 { font-size: clamp(2.2rem, 4vw, 3.1rem); font-weight: 700; line-height: 1.05; margin: 0 0 .7rem; }
+.hero p { color: var(--muted); font-size: 1.15rem; line-height: 1.5; max-width: 62ch; margin: 0; }
+.composer { max-width: 820px; margin: 0 auto 2rem; }
+.composer.top { margin-top: 1.5rem; }
+.composer-opts { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; padding: .45rem .9rem;
+  background: var(--raised); border: 1px solid var(--line); border-bottom: none; border-radius: 16px 16px 0 0; font-size: .95rem; }
+.composer-opts .shiny-input-container { margin: 0; width: auto !important; }
+.composer-opts .form-select, .composer-opts .form-control { padding: .2rem .6rem; font-size: .95rem; min-height: 0; background-color: var(--surface); }
+.composer-opts #ex { width: 320px; max-width: 70vw; color: var(--fg); }
+.composer-opts #seed { width: 6.5rem; }
+.composer-opts .form-check { margin: 0; }
+.composer-opts label { margin: 0; color: var(--muted); }
+.composer-opts .opt { display: flex; align-items: center; gap: .45rem; }
+.composer-box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+.composer-box:focus-within { border-color: var(--leaf); }
+.composer-box .shiny-input-container { margin: 0; width: 100% !important; }
+.composer-box textarea { background: transparent !important; border: none !important; box-shadow: none !important; resize: vertical;
+  padding: 1rem 1.1rem 3.6rem; font-size: 1.1rem; line-height: 1.5; color: var(--fg); min-height: 8.5rem; }
+.composer-box textarea::placeholder { color: var(--muted); opacity: .8; }
+.composer-send { position: absolute; right: .7rem; bottom: .7rem; }
+.composer-send .btn { border-radius: 999px; padding: .45rem 1.2rem; font-weight: 700; }
+.composer-hint { color: var(--muted); font-size: .85rem; margin-top: .45rem; padding-left: .2rem; }
+/* results */
+.card { border-color: var(--line); }
+.card-header { font-weight: 700; font-size: 1.05rem; background: var(--raised); color: var(--fg); border-color: var(--line); }
+.intent-line { background: var(--surface); border-left: 3px solid var(--leaf); padding: .5rem .8rem; margin-bottom: .9rem; color: var(--muted); }
 .design-sentence { font-size: 1.5rem; font-weight: 600; line-height: 1.3; max-width: 60ch; margin: .2rem 0 .4rem; }
-.design-model { color: #46564f; margin-bottom: 1.1rem; }
-.ask { border: 2px solid #b45309; background: #fffaf2; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
-.ask h3 { font-size: 1.2rem; font-weight: 700; color: #7c2d12; margin-bottom: .2rem; }
+.design-model { color: var(--muted); margin-bottom: 1.1rem; }
+.design-model code { color: var(--leaf); }
+.ask { border: 1px solid var(--amber); background: rgba(226,176,98,.07); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+.ask h3 { font-size: 1.2rem; font-weight: 700; color: var(--amber); margin-bottom: .2rem; }
 .ask .q { font-weight: 600; margin: .8rem 0 .25rem; max-width: 75ch; }
+.ask.alt { border-color: var(--sky); background: rgba(147,182,242,.07); }
+.ask.alt h3 { color: var(--sky); }
+.alert-warning { background: rgba(226,176,98,.1); border-color: var(--amber); color: var(--fg); }
 .prow { display: grid; grid-template-columns: minmax(170px, 1.15fr) minmax(170px, 1fr) minmax(170px, 1fr);
-        gap: .5rem 1.25rem; padding: .7rem 0; border-bottom: 1px solid #dde5e0; align-items: start; }
+        gap: .5rem 1.25rem; padding: .7rem 0; border-bottom: 1px solid var(--line); align-items: start; }
 .prow .form-group, .prow .shiny-input-container { margin-bottom: 0; }
 .prow-name { font-weight: 700; }
-.prow-why, .prow-range { font-size: .9rem; color: #3b4a43; line-height: 1.35; }
+.prow-why, .prow-range { font-size: .9rem; color: var(--muted); line-height: 1.35; }
 .prow-range { margin-top: .35rem; }
-.group-h { font-size: 1.1rem; font-weight: 700; color: #2f6b4f; margin: 1.3rem 0 .2rem; }
+.group-h { font-size: 1.1rem; font-weight: 700; color: var(--leaf); margin: 1.3rem 0 .2rem; }
 .src-chip { display: inline-block; font-size: .8rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; }
-.src.text { background: #dcefe3; color: #1e5a3c; } .src.model { background: #dde7fc; color: #1e40af; }
-.src.default { background: #fbeccc; color: #7c3f06; } .src.power { background: #ece2fb; color: #5b21b6; }
-.src.published { background: #dcf0f5; color: #0e5a6e; } .src.you { background: #2f6b4f; color: #fff; }
-.src.unset { background: #e9ecea; color: #46564f; } .src.simdefault { background: #fbeccc; color: #7c3f06; }
+.src.text { background: rgba(143,207,166,.16); color: #a9dcbb; } .src.model { background: rgba(147,182,242,.16); color: #b3cbf6; }
+.src.default, .src.simdefault { background: rgba(226,176,98,.16); color: #ecc283; } .src.power { background: rgba(190,160,240,.16); color: #cdb6f4; }
+.src.published { background: rgba(120,200,215,.16); color: #9fd6e1; } .src.you { background: var(--leaf); color: #13201a; }
+.src.unset { background: rgba(162,179,170,.14); color: var(--muted); }
 .legend-chips .src-chip { margin-right: .35rem; }
+.nav-pills .nav-link { color: var(--muted); font-weight: 600; } .nav-pills .nav-link.active { background: var(--raised); color: var(--fg); }
 table.dataTable { font-size: .95rem; }
-@media (max-width: 900px) { .prow { grid-template-columns: 1fr; } .design-sentence { font-size: 1.25rem; } }
-"
+pre, .shiny-text-output { background: var(--surface); color: var(--fg); border-color: var(--line); }
+.empty-step { max-width: 820px; margin: 12vh auto; color: var(--muted); font-size: 1.15rem; }
+@media (max-width: 900px) { .prow { grid-template-columns: 1fr; } .design-sentence { font-size: 1.25rem; } .hero { margin-top: 4vh; } }
+@media (prefers-reduced-motion: no-preference) { .composer-box { transition: border-color .15s ease; } }
+")
+# Enter sends the question (Shift+Enter starts a new line)
+js <- "
+$(document).on('keydown', '#q', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); Shiny.setInputValue('q', this.value); $('#design').click(); }
+});"
+# plots follow the page colours
+dark_plot <- function(p) {
+  if (!inherits(p, "ggplot")) return(p)
+  p + ggplot2::theme(text = ggplot2::element_text(colour = pal$fg), axis.text = ggplot2::element_text(colour = pal$muted),
+                     plot.background = ggplot2::element_rect(fill = pal$surface, colour = NA),
+                     panel.background = ggplot2::element_rect(fill = pal$surface, colour = NA),
+                     panel.grid = ggplot2::element_line(colour = pal$line), legend.background = ggplot2::element_rect(fill = pal$surface, colour = NA),
+                     legend.key = ggplot2::element_rect(fill = pal$surface, colour = NA), strip.text = ggplot2::element_text(colour = pal$fg))
+}
 
-ui <- page_sidebar(
-  title = div(strong("BioCore"), span(class = "text-muted ms-2 fs-6", "design → simulate → analyze, in plain English")),
+composer <- div(class = "composer",
+  div(class = "composer-opts",
+      div(class = "opt", selectInput("ex", NULL, choices = c("Start from an example..." = "", examples), width = "320px", selectize = FALSE)),
+      div(class = "opt", checkboxInput("defaults", "Fill gaps with defaults", value = TRUE)),
+      div(class = "opt", tags$label(`for` = "seed", "Seed"), numericInput("seed", NULL, 2026, min = 1, step = 1))),
+  div(class = "composer-box",
+      textAreaInput("q", NULL, value = "", rows = 4, width = "100%",
+                    placeholder = "Ask any research question, e.g. RNA-seq of maize roots under low and high nitrogen, 4 plants per condition"),
+      div(class = "composer-send", actionButton("design", "Design it", class = "btn-primary"))),
+  div(class = "composer-hint", "Enter to design · Shift+Enter for a new line · every default Biodes fills in is listed and editable"))
+
+ui <- page_navbar(
+  title = "BioCore",
+  id = "tabs",
   theme = theme,
   fillable = FALSE,
-  tags$head(tags$style(HTML(css))),
-  sidebar = sidebar(
-    width = 380,
-    textAreaInput("q", "Your experiment", value = examples[[1]], rows = 9, width = "100%",
-                  placeholder = "e.g. RNA-seq of maize roots under low and high nitrogen, 4 plants per condition"),
-    selectInput("ex", "Or start from an example", choices = c("Choose an example..." = "", examples)),
-    checkboxInput("defaults", "Fill anything I didn't say with defaults (each one is listed)", value = TRUE),
-    numericInput("seed", "Random seed", 2026, min = 1, step = 1),
-    actionButton("design", "1. Design it (Biodes)", class = "btn-primary w-100"),
-    actionButton("simulate", "2. Simulate data (Simitall)", class = "btn-outline-primary w-100"),
-    actionButton("analyze", "3. Analyze (Bioana)", class = "btn-outline-primary w-100"),
-    hr(),
-    downloadButton("zip", "Download the study folder (.zip)", class = "btn-outline-secondary w-100"),
-    div(class = "small text-muted mt-2",
-        "Everything runs in R on the server. The folder holds the design, layout, metadata sheet, simulated data, ",
-        "the planted truth and Bioana's results.")
-  ),
-  navset_card_pill(
-    id = "tabs",
-    nav_panel("1  Design", value = "design", uiOutput("design_ui")),
-    nav_panel("2  Simulate", value = "simulate", uiOutput("sim_ui")),
-    nav_panel("3  Analyze", value = "analyze", uiOutput("ana_ui")),
-    nav_panel("About", value = "about",
-              div(class = "p-2",
-                  tags$img(src = "bio_suite.svg", style = "max-width: 900px; width: 100%;"),
-                  p(class = "mt-3", strong("Biodes"), " reads a plain-English description and turns it into a statistically defensible design: ",
-                    "experimental unit, blocking, randomized layout, model and the analysis goal. ",
-                    strong("Simitall"), " simulates data for that exact design with known effects. ",
-                    strong("Bioana"), " analyses the data with published packages and scores how much of the planted truth it recovered."),
-                  p("Source: ", a("Biodes", href = "https://github.com/nirwan1265/BioDesignGPT"), " · ",
-                    a("Simitall", href = "https://github.com/nirwan1265/simitall"), " · ",
-                    a("Bioana", href = "https://github.com/nirwan1265/Bioana"), " · ",
-                    a("BioCore (this app)", href = "https://github.com/nirwan1265/BioCore"))))
-  )
+  header = tags$head(tags$style(HTML(css)), tags$script(HTML(js))),
+  nav_panel("Design", value = "design",
+            div(class = "page-col", uiOutput("hero"), composer, uiOutput("design_ui"))),
+  nav_panel("Simulate", value = "simulate", div(class = "page-col", uiOutput("sim_ui"))),
+  nav_panel("Analyze", value = "analyze", div(class = "page-col", uiOutput("ana_ui"))),
+  nav_panel("About", value = "about",
+            div(class = "page-col",
+                div(class = "hero", h1("How BioCore works"),
+                    p(strong("Biodes"), " reads a plain-English description and turns it into a statistically defensible design: ",
+                      "experimental unit, blocking, randomized layout, model and the analysis goal. ",
+                      strong("Simitall"), " simulates data for that exact design with known effects. ",
+                      strong("Bioana"), " analyses the data with published packages and scores how much of the planted truth it recovered.")),
+                tags$img(src = "bio_suite.svg", style = "max-width: 900px; width: 100%; display: block; margin: 0 auto; background: #f4f6f5; border-radius: 12px; padding: 1rem;"),
+                p(class = "mt-4 text-center", "Source: ", a("Biodes", href = "https://github.com/nirwan1265/BioDesignGPT"), " · ",
+                  a("Simitall", href = "https://github.com/nirwan1265/simitall"), " · ",
+                  a("Bioana", href = "https://github.com/nirwan1265/Bioana"), " · ",
+                  a("BioCore (this app)", href = "https://github.com/nirwan1265/BioCore")),
+                p(class = "text-center text-muted small", "Everything runs in R on the server. The study folder holds the design, layout, ",
+                  "metadata sheet, simulated data, the planted truth and Bioana's results."))),
+  nav_spacer(),
+  nav_item(div(class = "zip-item", downloadButton("zip", "Study folder (.zip)", class = "btn-outline-secondary btn-sm")))
 )
 
 server <- function(input, output, session) {
@@ -188,6 +246,13 @@ server <- function(input, output, session) {
   observeEvent(input$analyze, do_analyze())
   observeEvent(input$go_ana, do_analyze())
 
+  # the name and what BioCore does, shown until the first design
+  output$hero <- renderUI({
+    if (!is.null(rv$a) || !is.null(rv$err)) return(NULL)
+    div(class = "hero", h1("BioCore"),
+        p("Ask any research question in plain English. Biodes designs the experiment, Simitall simulates data for it, ",
+          "and Bioana analyses that data to show whether the design can find what you are looking for."))
+  })
   # ---- Design tab ----
   dt <- function(x, n = 8) datatable(x, rownames = FALSE, options = list(pageLength = n, scrollX = TRUE, dom = "tip"))
   # whether the Biodes intent model read this question (BIODES_INTENT_URL), shown on every design
@@ -219,8 +284,8 @@ server <- function(input, output, session) {
   readings_ui <- function(spec) {
     rd <- rv$a$spec$analysis$readings
     if (!length(rd)) return(NULL)
-    div(class = "ask", style = "border-color:#1e40af;background:#f3f6fd;",
-        h3(style = "color:#1e3a8a;", "Biodes can read your question two ways"),
+    div(class = "ask alt",
+        h3("Biodes can read your question two ways"),
         lapply(seq_along(rd), function(i) { r <- rd[[i]]; r$used <- reading_now(r, if (is.null(rv$book)) rv$a$spec else rv$spec)
           tagList(
             div(class = "q", if (identical(r$used, "measured")) "Used now: " else "Other reading: ", r$measured),
@@ -249,7 +314,7 @@ server <- function(input, output, session) {
           if (length(rv$fix)) actionButton("reset_edits", "Undo my changes", class = "btn-outline-secondary")))
   }
   output$design_ui <- renderUI({
-    if (is.null(rv$a) && is.null(rv$err)) return(div(class = "p-3", "Describe an experiment on the left and press ", strong("1. Design it"), "."))
+    if (is.null(rv$a) && is.null(rv$err)) return(NULL)
     if (!is.null(rv$err)) {
       return(div(class = "p-2", if (!is.null(rv$a)) intent_line(rv$a),
         div(class = "alert alert-warning",
@@ -285,7 +350,7 @@ server <- function(input, output, session) {
         nav_panel("Everything Biodes understood", verbatimTextOutput("biodes_print"))))
   })
   output$biodes_print <- renderPrint(print(rv$a))
-  output$layout_plot <- renderPlot(layout_plot(rv$book, rv$spec, input$seed), res = 96)
+  output$layout_plot <- renderPlot(dark_plot(layout_plot(rv$book, rv$spec, input$seed)), res = 96, bg = pal$surface)
   output$book <- renderDT(dt(utils::head(rv$book, 200)))
   output$hazards <- renderDT({ h <- hazard_table(rv$a); req(h); dt(h, 10) })
 
@@ -312,12 +377,13 @@ server <- function(input, output, session) {
     req(rv$sweep)
     tagList(plotOutput("sweep_plot", height = "380px"), verbatimTextOutput("sweep_print"))
   })
-  output$sweep_plot <- renderPlot(sweep_plot(rv$sweep), res = 96)
+  output$sweep_plot <- renderPlot(dark_plot(sweep_plot(rv$sweep)), res = 96, bg = pal$surface)
   output$sweep_print <- renderPrint(print(rv$sweep))
 
   # ---- Simulate tab ----
   output$sim_ui <- renderUI({
-    if (rv$step < 2) return(div(class = "p-3", "After designing, press ", strong("2. Simulate data"), ": Simitall fills the design with data whose true effects are known."))
+    if (rv$step < 2) return(div(class = "empty-step", "Design a study first, then press ", strong("Next: simulate data"),
+                                ". Simitall fills the design with data whose true effects are known."))
     ds <- datasets(rv$dir, assays_only = TRUE)
     outcome_written <- any(!is.na(sim_data(rv$dir)$meta$primary_outcome))
     pt <- planted_table(rv$dir)
@@ -347,14 +413,14 @@ server <- function(input, output, session) {
   output$planted <- renderTable({ rv$simn; planted_table(rv$dir) }, colnames = TRUE, striped = TRUE)
   output$truth_full <- renderText({ rv$simn; paste(truth_lines(rv$dir), collapse = "\n") })
   output$truth <- renderText({ rv$simn; paste(truth_lines(rv$dir), collapse = "\n") })
-  output$sim_plot <- renderPlot({ rv$simn; sim_plot(rv$dir) }, res = 96)
+  output$sim_plot <- renderPlot({ rv$simn; dark_plot(sim_plot(rv$dir)) }, res = 96, bg = pal$surface)
   observe({
     req(rv$step >= 2); rv$simn
     ds <- datasets(rv$dir, assays_only = TRUE)
     for (i in seq_along(ds)) local({
       k <- i; x <- ds[[k]]
       output[[paste0("ds_txt_", k)]] <- renderText(paste(dataset_lines(rv$dir, x), collapse = "\n"))
-      output[[paste0("ds_plot_", k)]] <- renderPlot(dataset_plot(rv$dir, x), res = 96)
+      output[[paste0("ds_plot_", k)]] <- renderPlot(dark_plot(dataset_plot(rv$dir, x)), res = 96, bg = pal$surface)
       output[[paste0("ds_qc_", k)]] <- renderUI({ q <- qc_table(rv$dir, x); if (is.null(q)) return(NULL); tagList(h6("Library QC"), renderDT(dt(q, 6))) })
     })
   })
@@ -365,12 +431,13 @@ server <- function(input, output, session) {
   })
   output$sim_params <- renderDT({ p <- sim_param_table(rv$dir); req(p)
     datatable(p, rownames = FALSE, options = list(pageLength = 25, scrollX = TRUE, dom = "ftip")) |>
-      formatStyle("status", backgroundColor = styleEqual(c("used", "available"), c("#e8f3ec", "#f4f4f4"))) |>
-      formatStyle("set_from", backgroundColor = styleEqual(c("default"), c("#fff7e0"))) })
+      formatStyle("status", backgroundColor = styleEqual(c("used", "available"), c("rgba(143,207,166,.14)", "transparent"))) |>
+      formatStyle("set_from", backgroundColor = styleEqual(c("default"), c("rgba(226,176,98,.14)"))) })
 
   # ---- Analyze tab ----
   output$ana_ui <- renderUI({
-    if (rv$step < 3) return(div(class = "p-3 text-muted", "After simulating, press ", strong("3. Analyze"), ": Bioana fits the design's model and scores what it recovered."))
+    if (rv$step < 3) return(div(class = "empty-step", "Simulate data first, then press ", strong("Next: analyze it"),
+                                ". Bioana fits the design's model and scores how much of the planted truth it recovered."))
     rt <- recovery_table(rv$res, rv$dir)
     fids <- Filter(function(id) !is.null(feature_plot(rv$res, rv$dir, id)), names(rv$res$results))
     tagList(
@@ -385,7 +452,7 @@ server <- function(input, output, session) {
       lapply(names(rv$res$results), function(id) if (is.data.frame(rv$res$results[[id]])) card(card_header(paste("Results:", id)), DTOutput(paste0("res_", id)))))
   })
   output$rec_summary <- renderTable({ r <- recovery_rows(rv$res, rv$dir); r[, colSums(r != "") > 0, drop = FALSE] })
-  output$rec_plot <- renderPlot(recovery_plot(rv$res, rv$dir), res = 96)
+  output$rec_plot <- renderPlot(dark_plot(recovery_plot(rv$res, rv$dir)), res = 96, bg = pal$surface)
   observe({
     req(rv$res)
     rt <- recovery_table(rv$res, rv$dir)
@@ -394,7 +461,7 @@ server <- function(input, output, session) {
       if (!is.null(a)) output[[paste0("ap_", i)]] <- renderDT(datatable(a, rownames = FALSE, options = list(dom = "t", pageLength = 50, scrollX = TRUE))) })
     for (id in names(rv$res$results)) local({
       i <- id
-      output[[paste0("fp_", i)]] <- renderPlot(feature_plot(rv$res, rv$dir, i), res = 96)
+      output[[paste0("fp_", i)]] <- renderPlot(dark_plot(feature_plot(rv$res, rv$dir, i)), res = 96, bg = pal$surface)
       r <- rv$res$results[[i]]
       if (is.data.frame(r)) { num <- vapply(r, is.numeric, logical(1)); r[num] <- lapply(r[num], function(v) signif(v, 3))
         output[[paste0("res_", i)]] <- renderDT(dt(r[order(r$padj %||% seq_len(nrow(r))), , drop = FALSE])) }

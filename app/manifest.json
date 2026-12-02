@@ -2860,16 +2860,16 @@
       "checksum": "67d754efb29332a93f9e705ba4a58766"
     },
     "app.R": {
-      "checksum": "fb02c024d6ace0d6ec6119094befe0cf"
+      "checksum": "a0729cf2d83b92d9c291c97f7d4d4ff6"
     },
     "www/bio_suite.svg": {
       "checksum": "8ba1dd998789176d19908d3916950a4d"
     },
     "R/editor.R": {
-      "checksum": "758fcbf24fc0a3982cbcacbe2af2b217"
+      "checksum": "70b1669954baf88816487e8dc5e59478"
     },
     "R/sim_editor.R": {
-      "checksum": "9e4026822f3228097653668fcd4da597"
+      "checksum": "3fb963db771c7d483e05bacb4118ecd9"
     }
   },
   "users": null

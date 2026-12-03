@@ -104,6 +104,11 @@ body { background: var(--bg); }
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .kind-row .shiny-input-container { margin: 0; width: auto !important; }
 .kind-label { font-weight: 700; color: var(--muted); }
+.kind-hint { flex-basis: 100%; color: var(--amber); font-size: .95rem; }
+.nav-underline { margin: .4rem 0 1rem; gap: 1.4rem; border-bottom: 1px solid var(--line); }
+.nav-underline .nav-link { color: var(--muted); font-weight: 700; font-size: 1.05rem; padding: .5rem 0; }
+.nav-underline .nav-link.active { color: var(--fg); border-bottom-color: var(--leaf); }
+.tab-content > .tab-pane > .ask, .tab-content > .tab-pane > .card { margin-top: .25rem; }
 .ask.pop { border-color: var(--sky); background: rgba(147,182,242,.06); }
 .ask.pop h3 { color: var(--sky); }
 .ask.alt h3 { color: var(--sky); }
@@ -389,6 +394,17 @@ server <- function(input, output, session) {
           actionButton("apply_edits", "Apply changes and redesign", class = "btn-primary"),
           if (length(rv$fix)) actionButton("reset_edits", "Undo my changes", class = "btn-outline-secondary")))
   }
+  # the questions, one tab each, most important first: what counts as a replicate (it decides n), then what Biodes
+  # could not read (readings and questions), then every value in the plan; replicates need a laid-out design
+  question_tabs <- function(spec, plan_spec, book) {
+    nq <- length(question_list(rv$a)) + length(rv$a$spec$analysis$readings %||% list())
+    tabs <- c(
+      if (!is.null(spec)) list(nav_panel("Replicates", replicate_ui(spec, rv$fix))),
+      list(nav_panel(if (nq) sprintf("Biodes's questions (%d)", nq) else "Biodes's questions",
+                     if (nq) tagList(readings_ui(plan_spec), ask_ui(rv$a)) else div(class = "p-3 text-muted", "Biodes has no open questions about this design."))),
+      list(nav_panel("Change the plan", plan_ui(rv$a, plan_spec, book))))
+    do.call(navset_underline, c(list(id = "qtabs"), tabs))
+  }
   output$design_ui <- renderUI({
     if (is.null(rv$a) && is.null(rv$err)) return(NULL)
     kind <- study_kind()
@@ -397,24 +413,21 @@ server <- function(input, output, session) {
                      tags$details(class = "mt-3", tags$summary("Everything Biodes understood"), verbatimTextOutput("biodes_print"))))
     }
     if (!is.null(rv$err)) {
-      return(div(class = "p-2", if (!is.null(rv$a)) tagList(intent_line(rv$a), study_kind_ui(kind)),
+      return(div(class = "p-2", if (!is.null(rv$a)) tagList(intent_line(rv$a), study_kind_ui(kind, rv$a$spec)),
         div(class = "alert alert-warning",
             strong("Biodes cannot lay this study out yet: "), rv$err,
             if (!isTRUE(input$defaults)) tagList(br(), br(), actionButton("use_defaults", "Use defaults for what's missing", class = "btn-primary")),
             if (isTRUE(input$defaults)) tagList(br(), "Answer the questions below, or add a factor in the plan, and redesign.")),
-        if (!is.null(rv$a)) tagList(readings_ui(rv$a$spec), ask_ui(rv$a), plan_ui(rv$a, rv$a$spec, NULL),
+        if (!is.null(rv$a)) tagList(question_tabs(NULL, rv$a$spec, NULL),
                                     tags$details(class = "mt-3", tags$summary("Everything Biodes understood"), verbatimTextOutput("biodes_print")))))
     }
     spec <- rv$spec
     tagList(
       intent_line(rv$a),
-      study_kind_ui(kind),
+      study_kind_ui(kind, spec),
       div(class = "design-sentence", design_sentence(rv$spec, rv$book)),
       div(class = "design-model", "Model: ", code(spec$analysis$model %||% "")),
-      replicate_ui(spec, rv$fix),
-      readings_ui(rv$spec),
-      ask_ui(rv$a),
-      plan_ui(rv$a, rv$spec, rv$book),
+      question_tabs(spec, rv$spec, rv$book),
       layout_columns(col_widths = c(5, 7), fill = FALSE,
         card(fill = FALSE, card_header("Randomized layout"), plotOutput("layout_plot", height = "420px")),
         card(fill = FALSE, card_header("Sample sheet (first 200 rows)"), DTOutput("book"))),

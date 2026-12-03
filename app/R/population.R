@@ -24,12 +24,25 @@ mating_choices <- function() {
 method_choices <- c("Mapping approach: not decided" = "", "GWAS on the individuals or lines" = "gwas",
                     "Bulk segregant analysis (pools of extremes)" = "bsa", "QTL mapping in a cross" = "qtl", "Genomic prediction" = "genomic_prediction")
 
-study_kind_ui <- function(kind) {
+# factors with no stated levels (none at all, or Biodes's own placeholders name_1, name_2, ...): the question never named those groups
+unstated_level_factors <- function(spec) {
+  nm <- vapply(spec$factors %||% list(), function(f) {
+    lv <- unlist(f$levels); n <- f$name %||% ""
+    if (nzchar(n) && (!length(lv) || all(lv == paste0(n, "_", seq_along(lv))))) n else ""
+  }, "")
+  nm[nzchar(nm)]
+}
+
+study_kind_ui <- function(kind, spec = NULL) {
+  un <- if (identical(kind, "compare") && !is.null(spec)) unstated_level_factors(spec) else character()
   div(class = "kind-row",
       span(class = "kind-label", "This is"),
       radioButtons("study_kind", NULL, inline = TRUE, selected = kind, choices = c(
         "a comparison of groups (treatments, genotypes, conditions)" = "compare",
-        "a population study: a breeding population, or finding a gene" = "population")))
+        "a population study: a breeding population, or finding a gene" = "population")),
+      if (length(un)) div(class = "kind-hint", sprintf(paste(
+        "Your question never names the groups of %s, so Biodes made up placeholders. If %s is a trait you measure",
+        "in a population (for example to find a gene), choose population study."), paste(un, collapse = ", "), un[1])))
 }
 
 population_ui <- function(spec) {

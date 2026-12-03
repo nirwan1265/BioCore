@@ -100,6 +100,12 @@ body { background: var(--bg); }
 .rep-n { font-size: 1.35rem; font-weight: 700; color: var(--leaf); margin-bottom: .3rem; }
 .rep-unit { font-size: 1rem; font-weight: 400; color: var(--muted); margin-left: .5rem; }
 .rep-warn { color: var(--amber); }
+.kind-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .9rem; margin: .2rem 0 1rem; padding: .5rem .8rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.kind-row .shiny-input-container { margin: 0; width: auto !important; }
+.kind-label { font-weight: 700; color: var(--muted); }
+.ask.pop { border-color: var(--sky); background: rgba(147,182,242,.06); }
+.ask.pop h3 { color: var(--sky); }
 .ask.alt h3 { color: var(--sky); }
 .alert-warning { background: rgba(226,176,98,.1); border-color: var(--amber); color: var(--fg); }
 .prow { display: grid; grid-template-columns: minmax(170px, 1.15fr) minmax(170px, 1fr) minmax(170px, 1fr);
@@ -124,6 +130,9 @@ pre, .shiny-text-output { background: var(--surface); color: var(--fg); border-c
 ")
 # Enter sends the question (Shift+Enter starts a new line)
 js <- "
+$(document).on('input', '#q', function() {
+  var ex = $('#ex'); if (ex.val() && this.value !== ex.val()) ex.val('').trigger('change');
+});
 $(document).on('keydown', '#q', function(e) {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); Shiny.setInputValue('q', this.value); $('#design').click(); }
 });"
@@ -178,7 +187,7 @@ ui <- page_navbar(
 )
 
 server <- function(input, output, session) {
-  rv <- reactiveValues(simn = 0, fix = list(), simfix = list(), a = NULL, spec = NULL, book = NULL, dir = NULL, err = NULL, sim = NULL, res = NULL, step = 0, sweep = NULL, sweep_err = NULL)
+  rv <- reactiveValues(simn = 0, fix = list(), simfix = list(), a = NULL, spec = NULL, book = NULL, dir = NULL, err = NULL, sim = NULL, res = NULL, step = 0, sweep = NULL, sweep_err = NULL, kind = NULL)
   root <- file.path(tempdir(), paste0("biocore_", session$token))
 
   observeEvent(input$ex, if (nzchar(input$ex)) updateTextAreaInput(session, "q", value = input$ex))
@@ -203,7 +212,23 @@ server <- function(input, output, session) {
       updateTextInput(session, "sweep_reps", value = paste(sort(unique(pmax(2L, c(2L, r0, r0 + 2L, 2L * r0)))), collapse = ", "))
     })
   }
-  observeEvent(input$design, { rv$fix <- list(); run_design(input$defaults) })
+  observeEvent(input$design, { rv$fix <- list(); rv$kind <- NULL; run_design(input$defaults) })
+  # the study kind: guessed from the reading (study type, population, mapping goal), changed by the user
+  study_kind <- reactive(rv$kind %||% study_kind_guess(rv$spec %||% rv$a$spec %||% list()))
+  observeEvent(input$study_kind, rv$kind <- input$study_kind, ignoreInit = TRUE)
+  output$pop_summary <- renderUI(population_summary_ui(input))
+  observeEvent(input$pop_save, {
+    req(rv$a)
+    a <- population_answers(input)
+    spec <- rv$spec %||% rv$a$spec
+    if (!identical(a$mating, "panel") && !is.null(a$mating)) spec$study_type <- "breeding_genetics"
+    spec$population <- a
+    d <- file.path(root, "study"); unlink(d, recursive = TRUE); dir.create(d, recursive = TRUE)
+    jsonlite::write_json(spec, file.path(d, "study_spec.json"), auto_unbox = TRUE, pretty = TRUE, null = "null")
+    writeLines(population_plan_md(a, input$q), file.path(d, "population_plan.md"))
+    rv$spec <- spec; rv$dir <- d
+    showNotification("Population plan saved; it is in the study folder download.", type = "message")
+  })
   # changes made in "Change the plan" go back to Biodes as fixes and win over the text and the defaults
   observeEvent(input$apply_edits, {
     req(rv$a)
@@ -366,8 +391,13 @@ server <- function(input, output, session) {
   }
   output$design_ui <- renderUI({
     if (is.null(rv$a) && is.null(rv$err)) return(NULL)
+    kind <- study_kind()
+    if (identical(kind, "population") && !is.null(rv$a)) {
+      return(tagList(intent_line(rv$a), study_kind_ui(kind), population_ui(rv$spec %||% rv$a$spec),
+                     tags$details(class = "mt-3", tags$summary("Everything Biodes understood"), verbatimTextOutput("biodes_print"))))
+    }
     if (!is.null(rv$err)) {
-      return(div(class = "p-2", if (!is.null(rv$a)) intent_line(rv$a),
+      return(div(class = "p-2", if (!is.null(rv$a)) tagList(intent_line(rv$a), study_kind_ui(kind)),
         div(class = "alert alert-warning",
             strong("Biodes cannot lay this study out yet: "), rv$err,
             if (!isTRUE(input$defaults)) tagList(br(), br(), actionButton("use_defaults", "Use defaults for what's missing", class = "btn-primary")),
@@ -378,6 +408,7 @@ server <- function(input, output, session) {
     spec <- rv$spec
     tagList(
       intent_line(rv$a),
+      study_kind_ui(kind),
       div(class = "design-sentence", design_sentence(rv$spec, rv$book)),
       div(class = "design-model", "Model: ", code(spec$analysis$model %||% "")),
       replicate_ui(spec, rv$fix),
@@ -434,6 +465,8 @@ server <- function(input, output, session) {
 
   # ---- Simulate tab ----
   output$sim_ui <- renderUI({
+    if (identical(study_kind(), "population") && !is.null(rv$a))
+      return(div(class = "empty-step", "Simulation is not available for population studies yet. Your population plan is saved with the study folder."))
     if (rv$step < 2) return(div(class = "empty-step", "Design a study first, then press ", strong("Next: simulate data"),
                                 ". Simitall fills the design with data whose true effects are known."))
     ds <- datasets(rv$dir, assays_only = TRUE)
@@ -488,6 +521,8 @@ server <- function(input, output, session) {
 
   # ---- Analyze tab ----
   output$ana_ui <- renderUI({
+    if (identical(study_kind(), "population") && !is.null(rv$a))
+      return(div(class = "empty-step", "Analysis is not available for population studies yet."))
     if (rv$step < 3) return(div(class = "empty-step", "Simulate data first, then press ", strong("Next: analyze it"),
                                 ". Bioana fits the design's model and scores how much of the planted truth it recovered."))
     rt <- recovery_table(rv$res, rv$dir)

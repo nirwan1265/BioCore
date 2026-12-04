@@ -217,11 +217,39 @@ server <- function(input, output, session) {
       updateTextInput(session, "sweep_reps", value = paste(sort(unique(pmax(2L, c(2L, r0, r0 + 2L, 2L * r0)))), collapse = ", "))
     })
   }
-  observeEvent(input$design, { rv$fix <- list(); rv$kind <- NULL; run_design(input$defaults) })
+  observeEvent(input$design, { rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; run_design(input$defaults) })
   # the study kind: guessed from the reading (study type, population, mapping goal), changed by the user
   study_kind <- reactive(rv$kind %||% study_kind_guess(rv$spec %||% rv$a$spec %||% list()))
   observeEvent(input$study_kind, rv$kind <- input$study_kind, ignoreInit = TRUE)
-  output$pop_summary <- renderUI(population_summary_ui(input))
+  output$pop_summary <- renderUI(population_summary_ui(input, rv$spec %||% rv$a$spec, isTRUE(input$defaults)))
+  # a new mating brings its own founders and generations, unless the user already changed those two
+  observeEvent(input$pop_mating, {
+    spec <- rv$spec %||% rv$a$spec; req(spec, isTRUE(input$defaults))
+    old <- population_defaults(spec, rv$pop_mating)$value; new <- population_defaults(spec, input$pop_mating)$value
+    if (is.na(input$pop_founders %||% NA) || identical(as.numeric(input$pop_founders), as.numeric(old$parents)))
+      updateNumericInput(session, "pop_founders", value = new$parents)
+    if (is.na(input$pop_generations %||% NA) || identical(as.numeric(input$pop_generations), as.numeric(old$generations)))
+      updateNumericInput(session, "pop_generations", value = new$generations)
+    rv$pop_mating <- input$pop_mating
+  }, ignoreInit = TRUE)
+  run_pop_sim <- function() {
+    req(rv$a)
+    a <- population_answers(input)
+    spec <- rv$spec %||% rv$a$spec
+    res <- withProgress(message = "Simitall is breeding the population...", value = 0.4,
+      tryCatch(population_simulate(a, spec, input$seed, file.path(root, "study")), error = function(e) e))
+    if (inherits(res, "error")) { showNotification(paste("Simitall:", conditionMessage(res)), type = "error", duration = 15); return() }
+    spec$population <- a
+    writeLines(population_plan_md(a, input$q), file.path(res$dir, "population_plan.md"))
+    rv$pop <- res; rv$dir <- res$dir; rv$popn <- (rv$popn %||% 0) + 1
+    nav_select("tabs", "simulate")
+  }
+  observeEvent(input$pop_simulate, run_pop_sim())
+  observeEvent(input$pop_simulate2, run_pop_sim())
+  output$pop_qtn <- renderTable({ rv$popn; req(rv$pop); population_qtn_table(rv$pop) }, striped = TRUE)
+  output$pop_trait <- renderPlot({ rv$popn; req(rv$pop); dark_plot(population_trait_plot(rv$pop)) }, res = 96, bg = pal$surface)
+  output$pop_paint <- renderImage({ rv$popn; req(rv$pop, length(rv$pop$figures))
+    list(src = rv$pop$figures[1], width = "100%", alt = "Founder painting of 20 simulated individuals") }, deleteFile = FALSE)
   observeEvent(input$pop_save, {
     req(rv$a)
     a <- population_answers(input)
@@ -409,7 +437,7 @@ server <- function(input, output, session) {
     if (is.null(rv$a) && is.null(rv$err)) return(NULL)
     kind <- study_kind()
     if (identical(kind, "population") && !is.null(rv$a)) {
-      return(tagList(intent_line(rv$a), study_kind_ui(kind), population_ui(rv$spec %||% rv$a$spec),
+      return(tagList(intent_line(rv$a), study_kind_ui(kind), population_ui(rv$spec %||% rv$a$spec, isTRUE(input$defaults)),
                      tags$details(class = "mt-3", tags$summary("Everything Biodes understood"), verbatimTextOutput("biodes_print"))))
     }
     if (!is.null(rv$err)) {
@@ -479,7 +507,9 @@ server <- function(input, output, session) {
   # ---- Simulate tab ----
   output$sim_ui <- renderUI({
     if (identical(study_kind(), "population") && !is.null(rv$a))
-      return(div(class = "empty-step", "Simulation is not available for population studies yet. Your population plan is saved with the study folder."))
+      return(if (is.null(rv$pop)) div(class = "empty-step", "Check the population on the design step, then ",
+                                       actionButton("pop_simulate2", "Simulate this population", class = "btn-primary btn-sm"))
+             else population_sim_ui(rv$pop))
     if (rv$step < 2) return(div(class = "empty-step", "Design a study first, then press ", strong("Next: simulate data"),
                                 ". Simitall fills the design with data whose true effects are known."))
     ds <- datasets(rv$dir, assays_only = TRUE)

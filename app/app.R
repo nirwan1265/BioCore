@@ -232,7 +232,13 @@ server <- function(input, output, session) {
     rv$err <- NULL; rv$book <- NULL; rv$sim <- NULL; rv$res <- NULL; rv$step <- 0; rv$sweep <- NULL; rv$sweep_err <- NULL
     rv$simfix <- list()
     withProgress(message = "Biodes is designing the study...", value = 0.3, {
+      rv$reader_failed <- NULL
       a <- tryCatch(with_reader(function() studyforge_ask(q, fix = if (length(rv$fix)) rv$fix else NULL)), error = function(e) e)
+      # Gemini gave no answer (bad key, quota, network): the Biodes model reads it instead, never the rules alone
+      if (identical(input$reader, "gemini") && (inherits(a, "error") || is.null(a$spec$analysis$intent))) {
+        rv$reader_failed <- if (inherits(a, "error")) conditionMessage(a) else rv$reader_msg %||% "no answer"
+        a <- tryCatch(studyforge_ask(q, fix = if (length(rv$fix)) rv$fix else NULL), error = function(e) e)
+      }
       if (inherits(a, "error")) { rv$err <- conditionMessage(a); return() }
       rv$a <- a
       s <- fill_layout_defaults(a$spec, reps = isTRUE(use_defaults), practice = a$practice)
@@ -397,8 +403,15 @@ server <- function(input, output, session) {
   dt <- function(x, n = 8) datatable(x, rownames = FALSE, options = list(pageLength = n, scrollX = TRUE, dom = "tip"))
   # whether the Biodes intent model read this question (BIODES_INTENT_URL), shown on every design
   intent_line <- function(a) {
-    url <- if (identical(input$reader, "gemini")) "gemini" else Sys.getenv("BIODES_INTENT_URL")
+    fell <- !is.null(rv$reader_failed)
+    url <- if (identical(input$reader, "gemini") && !fell) "gemini" else Sys.getenv("BIODES_INTENT_URL")
     who <- if (identical(url, "gemini")) "Gemini" else "Intent model"
+    pre <- if (fell) {
+      why <- rv$reader_failed
+      em <- regmatches(why, regexpr('"message"\\s*:\\s*"[^"]*', why))
+      why <- if (length(em)) sub('^"message"\\s*:\\s*"', "", em) else sub("; using rules\\.?$", "", why)
+      paste0("Gemini gave no answer (", substr(why, 1, 200), "), so the Biodes model read it instead. ")
+    } else ""
     im <- a$spec$analysis$intent
     msg <- if (!nzchar(url)) "Intent model: not connected (BIODES_INTENT_URL is not set); the rules read this question." else
       if (is.null(im)) {
@@ -416,7 +429,7 @@ server <- function(input, output, session) {
                     if (!is.null(pp$generations)) paste(pp$generations, "generations"), if (!is.null(pp$offspring_phenotyped)) paste(pp$offspring_phenotyped, "individuals"))
                   if (length(x) && !is.null(im$population)) paste0("; population ", paste(x, collapse = ", ")) else "" })
       }
-    div(class = "intent-line", msg)
+    div(class = "intent-line", paste0(pre, msg))
   }
   # Biodes's open questions, each with an answer box; answering adds the answers to the text and designs again
   ask_ui <- function(a) {

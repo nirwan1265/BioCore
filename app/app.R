@@ -64,6 +64,8 @@ body { background: var(--bg); }
 .composer-opts .form-check { margin: 0; }
 .composer-opts label { margin: 0; color: var(--muted); }
 .composer-opts .opt { display: flex; align-items: center; gap: .45rem; }
+.composer-opts .reader-more { font-size: .85rem; color: var(--muted); }
+.composer-opts .reader-note { font-size: .8rem; color: var(--muted); max-width: 30rem; }
 .composer-box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 0 0 16px 16px; }
 .composer-box:focus-within { border-color: var(--leaf); }
 .composer-box .shiny-input-container { margin: 0; width: 100% !important; }
@@ -155,7 +157,17 @@ composer <- div(class = "composer",
   div(class = "composer-opts",
       div(class = "opt", selectInput("ex", NULL, choices = c("Start from an example..." = "", examples), width = "320px", selectize = FALSE)),
       div(class = "opt", checkboxInput("defaults", "Fill gaps with defaults", value = TRUE)),
-      div(class = "opt", tags$label(`for` = "seed", "Seed"), numericInput("seed", NULL, 2026, min = 1, step = 1))),
+      div(class = "opt", tags$label(`for` = "seed", "Seed"), numericInput("seed", NULL, 2026, min = 1, step = 1)),
+      # who reads the question: the Biodes intent model (free, the default) or Google's Gemini (free tier, a key);
+      # either answer goes through the same checks in Biodes. A bigger Biodes model is available from the author.
+      div(class = "opt", selectInput("reader", NULL, width = "250px", selectize = FALSE, choices = c(
+        "Reader: Biodes model (free)" = "biodes", "Reader: Google Gemini (free tier)" = "gemini"))),
+      div(class = "opt", tags$a(class = "reader-more", href = sprintf("mailto:%s?subject=BioCore%%20bigger%%20model",
+        Sys.getenv("BIOCORE_REPORT_EMAIL", "tandukar.nirwan@gmail.com")), "Better reader (7B model): contact the author")),
+      conditionalPanel("input.reader == 'gemini'", class = "opt reader-key",
+        if (!nzchar(Sys.getenv("GEMINI_API_KEY"))) passwordInput("gemini_key", NULL, width = "260px",
+          placeholder = "Your Gemini API key (aistudio.google.com)"),
+        span(class = "reader-note", "Your question is sent to Google; on the free tier Google may use it to improve its products."))),
   div(class = "composer-box",
       textAreaInput("q", NULL, value = "", rows = 4, width = "100%",
                     placeholder = "Ask any research question, e.g. RNA-seq of maize roots under low and high nitrogen, 4 plants per condition"),
@@ -197,11 +209,23 @@ server <- function(input, output, session) {
 
   observeEvent(input$ex, if (nzchar(input$ex)) updateTextAreaInput(session, "q", value = input$ex))
 
+  # the chosen reader, for this call only: Gemini sets BIODES_INTENT_URL = "gemini" and the key (the user's, kept in
+  # this session only, else the server's GEMINI_API_KEY), then puts both back
+  with_reader <- function(f) {
+    if (!identical(input$reader, "gemini")) return(f())
+    keys <- c("BIODES_INTENT_URL", "GEMINI_API_KEY")
+    old <- Sys.getenv(keys, unset = NA)
+    on.exit(for (k in keys) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, stats::setNames(list(old[[k]]), k)))
+    key <- if (nzchar(input$gemini_key %||% "")) input$gemini_key else Sys.getenv("GEMINI_API_KEY")
+    if (!nzchar(key)) stop("Gemini needs an API key: paste yours (free at aistudio.google.com), or choose the Biodes reader.")
+    Sys.setenv(BIODES_INTENT_URL = "gemini", GEMINI_API_KEY = key)
+    f()
+  }
   run_design <- function(use_defaults, q = input$q) {
     rv$err <- NULL; rv$book <- NULL; rv$sim <- NULL; rv$res <- NULL; rv$step <- 0; rv$sweep <- NULL; rv$sweep_err <- NULL
     rv$simfix <- list()
     withProgress(message = "Biodes is designing the study...", value = 0.3, {
-      a <- tryCatch(studyforge_ask(q, fix = if (length(rv$fix)) rv$fix else NULL), error = function(e) e)
+      a <- tryCatch(with_reader(function() studyforge_ask(q, fix = if (length(rv$fix)) rv$fix else NULL)), error = function(e) e)
       if (inherits(a, "error")) { rv$err <- conditionMessage(a); return() }
       rv$a <- a
       s <- fill_layout_defaults(a$spec, reps = isTRUE(use_defaults), practice = a$practice)
@@ -366,14 +390,18 @@ server <- function(input, output, session) {
   dt <- function(x, n = 8) datatable(x, rownames = FALSE, options = list(pageLength = n, scrollX = TRUE, dom = "tip"))
   # whether the Biodes intent model read this question (BIODES_INTENT_URL), shown on every design
   intent_line <- function(a) {
-    url <- Sys.getenv("BIODES_INTENT_URL")
+    url <- if (identical(input$reader, "gemini")) "gemini" else Sys.getenv("BIODES_INTENT_URL")
+    who <- if (identical(url, "gemini")) "Gemini" else "Intent model"
     im <- a$spec$analysis$intent
     msg <- if (!nzchar(url)) "Intent model: not connected (BIODES_INTENT_URL is not set); the rules read this question." else
-      if (is.null(im)) paste0("Intent model: no answer from ", url, "; the rules read this question.") else {
+      if (is.null(im)) paste0(who, ": no answer from ", url, "; the rules read this question.") else {
         fs <- unlist(lapply(im$goal_terms %||% list(), function(t) paste0(t$factor, " (", t$role, ")")))
-        sprintf("Intent model read: goal %s (%s)%s%s.", im$analysis_goal %||% "?", im$evidence_status %||% "",
+        sprintf("%s read: goal %s (%s)%s%s%s.", who, im$analysis_goal %||% "?", im$evidence_status %||% "",
                 if (length(fs)) paste0("; factors ", paste(fs, collapse = ", ")) else "; no factors",
-                if (nzchar(im$response$name %||% "")) paste0("; response ", im$response$name) else "")
+                if (nzchar(im$response$name %||% "")) paste0("; response ", im$response$name) else "",
+                { pp <- a$spec$population; x <- c(if (!is.null(pp$parents)) paste(pp$parents, "founders"), pp$mating %||% NULL,
+                    if (!is.null(pp$generations)) paste(pp$generations, "generations"), if (!is.null(pp$offspring_phenotyped)) paste(pp$offspring_phenotyped, "individuals"))
+                  if (length(x) && !is.null(im$population)) paste0("; population ", paste(x, collapse = ", ")) else "" })
       }
     div(class = "intent-line", msg)
   }

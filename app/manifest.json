@@ -2168,7 +2168,7 @@
         "Package": "simitall",
         "Type": "Package",
         "Title": "Integrated Genome, Multi-Omics, Population, and Breeding Simulation",
-        "Version": "0.1.0",
+        "Version": "0.1.1",
         "Authors@R": "c(\n    person(\n      given = \"Nirwan\",\n      family = \"Tandukar\",\n      email = \"tandukar.nirwan@gmail.com\",\n      role = c(\"aut\", \"cre\")\n    )\n  )",
         "Description": "An R-first interface for coordinated genome, genome annotation,\n    sequencing-read, hybrid-assembly, genome-wide association study,\n    phenotype, bulk and single-cell RNA-sequencing, cell-type expression\n    quantitative trait locus, methylation, m6A, population-genetic, and\n    breeding simulations, driven by Biodes experimental designs. The analysis\n    of the simulated data (association, genomic prediction, differential\n    tests, benchmarks against the truth) is in the companion package bioana\n    (github.com/nirwan1265/bioana). The package produces\n    explicit truth sets and interoperable FASTA, FASTQ, VCF, GFF3, BED, TSV,\n    and JSON outputs. External simulators and assemblers are orchestrated from\n    R, while population evolution can be delegated to SimuPOP through\n    'reticulate'.",
         "License": "MIT + file LICENSE",
@@ -2191,11 +2191,11 @@
         "RemoteUsername": "nirwan1265",
         "RemoteRepo": "simitall",
         "RemoteRef": "main",
-        "RemoteSha": "420240cc0a8fb9157f0cd3529c6fdccd24a38bdb",
+        "RemoteSha": "da974c9bd7b217545446aa7cdbf65b653c97dbe5",
         "GithubRepo": "simitall",
         "GithubUsername": "nirwan1265",
         "GithubRef": "main",
-        "GithubSHA1": "da1e3d07578a2cddcebcfa636ecf8c6a935e28b4"
+        "GithubSHA1": "da974c9bd7b217545446aa7cdbf65b653c97dbe5"
       }
     },
     "sourcetools": {
@@ -2287,7 +2287,7 @@
       "description": {
         "Package": "studyforge",
         "Title": "Conversational Experimental Design with Deterministic Statistics",
-        "Version": "0.1.0",
+        "Version": "0.1.1",
         "Authors@R": "person(\"Nirwan\", \"Tandukar\", email = \"ntanduk@ncsu.edu\", role = c(\"aut\", \"cre\"))",
         "Description": "An LLM agent that turns a researcher's description of an\n    experiment into a structured study specification, asks the questions that\n    change the design, and produces randomized layouts, unit audits and\n    simulation-based power analyses. The language model only interprets and\n    explains; all statistics come from deterministic R code built on\n    'agricolae', 'lme4' and 'simr'.",
         "License": "MIT + file LICENSE",
@@ -2306,11 +2306,11 @@
         "RemoteUsername": "nirwan1265",
         "RemoteRepo": "BioDesignGPT",
         "RemoteRef": "main",
-        "RemoteSha": "223ed09807b5e681971e024ee3712986b4249031",
+        "RemoteSha": "65bc584a98d9d64d33268ee82cf862538be59d8f",
         "GithubRepo": "BioDesignGPT",
         "GithubUsername": "nirwan1265",
         "GithubRef": "main",
-        "GithubSHA1": "df66fe7e25a046936ba3f023b305a8fa95de0bd8"
+        "GithubSHA1": "65bc584a98d9d64d33268ee82cf862538be59d8f"
       }
     },
     "survival": {

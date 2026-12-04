@@ -67,7 +67,12 @@ method_choices <- c("Mapping approach: not decided" = "", "GWAS on the individua
 
 # factors with no stated levels (none at all, or Biodes's own placeholders name_1, name_2, ...): the question never named those groups
 unstated_level_factors <- function(spec) {
+  # only factors the intent model read as groups (not applied): a treatment with unnamed levels is not a trait
+  terms <- spec$analysis$intent$goal_terms %||% list()
+  roles <- stats::setNames(vapply(terms, function(t) t$role %||% "", ""),
+                           vapply(terms, function(t) t$spec_factor %||% t$factor %||% "", ""))
   nm <- vapply(spec$factors %||% list(), function(f) {
+    if (!identical(unname(roles[f$name %||% ""]), "group")) return("")
     lv <- unlist(f$levels); n <- f$name %||% ""
     if (nzchar(n) && (!length(lv) || all(lv == paste0(n, "_", seq_along(lv))))) n else ""
   }, "")

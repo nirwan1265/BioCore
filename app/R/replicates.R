@@ -13,7 +13,8 @@ replicate_prefill <- function(spec, fix) {
        k = if (!is.na(sub) && sub > 1) sub else 2L,
        inner = { m <- str1(spec$measurement_unit); if (nzchar(m) && !identical(m, eu)) m else "" },
        repeated = if (length(rf)) "yes" else "no", factor = if (length(rf)) rf[1] else "",
-       confirmed = "experimental_unit" %in% names(fix))
+       confirmed = "experimental_unit" %in% names(fix),
+       n_source = if (!"design.reps" %in% names(fix)) str1(spec$assumptions[["design.reps"]]) else "")
 }
 
 replicate_ui <- function(spec, fix) {
@@ -29,6 +30,10 @@ replicate_ui <- function(spec, fix) {
           textInput("rep_unit", NULL, p$unit, width = "260px", placeholder = "a pot, a cage, a mouse, a chamber"),
           div(class = "rep-inline", "How many per group?"),
           numericInput("rep_n", NULL, if (is.na(p$n)) 3 else p$n, min = 1, max = 500, step = 1, width = "110px")),
+      # where the count came from when Biodes assumed it (a-priori power with a textbook effect size, published
+      # practice, or a layout default), so a number like 64 is never shown without its reason
+      if (nzchar(p$n_source)) div(class = "rep-note", paste0(sub("^assumed default: ", "Assumed: ", p$n_source),
+                                                          ". Change it, or give your expected difference in the plan.")),
       div(class = "rep-q", span(class = "rep-num", "2"), sprintf("What do you measure from each %s?", u)),
       radioButtons("rep_sampling", NULL, selected = p$sampling, choices = c(
         "The whole thing, once" = "whole",

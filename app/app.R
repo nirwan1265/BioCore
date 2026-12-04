@@ -212,6 +212,13 @@ server <- function(input, output, session) {
   # the chosen reader, for this call only: Gemini sets BIODES_INTENT_URL = "gemini" and the key (the user's, kept in
   # this session only, else the server's GEMINI_API_KEY), then puts both back
   with_reader <- function(f) {
+    rv$reader_msg <- NULL
+    # what the reader said when it gave no answer (HTTP status and the service's own error text), shown on the page
+    f0 <- f
+    f <- function() withCallingHandlers(f0(), message = function(m) {
+      x <- conditionMessage(m)
+      if (grepl("did not answer|not the expected JSON|is not set", x)) rv$reader_msg <- trimws(x)
+    })
     if (!identical(input$reader, "gemini")) return(f())
     keys <- c("BIODES_INTENT_URL", "GEMINI_API_KEY")
     old <- Sys.getenv(keys, unset = NA)
@@ -394,7 +401,13 @@ server <- function(input, output, session) {
     who <- if (identical(url, "gemini")) "Gemini" else "Intent model"
     im <- a$spec$analysis$intent
     msg <- if (!nzchar(url)) "Intent model: not connected (BIODES_INTENT_URL is not set); the rules read this question." else
-      if (is.null(im)) paste0(who, ": no answer from ", url, "; the rules read this question.") else {
+      if (is.null(im)) {
+        why <- rv$reader_msg %||% ""
+        em <- regmatches(why, regexpr('"message"\\s*:\\s*"[^"]*', why))
+        why <- if (length(em)) sub('^"message"\\s*:\\s*"', "", em) else sub("; using rules\\.?$", "", why)
+        paste0(who, ": no answer", if (nzchar(why)) paste0(" (", substr(why, 1, 240), ")") else paste0(" from ", url),
+               "; the rules read this question.")
+      } else {
         fs <- unlist(lapply(im$goal_terms %||% list(), function(t) paste0(t$factor, " (", t$role, ")")))
         sprintf("%s read: goal %s (%s)%s%s%s.", who, im$analysis_goal %||% "?", im$evidence_status %||% "",
                 if (length(fs)) paste0("; factors ", paste(fs, collapse = ", ")) else "; no factors",

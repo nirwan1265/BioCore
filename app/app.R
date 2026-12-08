@@ -279,6 +279,15 @@ server <- function(input, output, session) {
   observeEvent(input$ask_lit, run_lit())
   observeEvent(input$ask_lit_key, run_lit())
   output$lit_ui <- renderUI(advisor_ui(rv$lit))
+  # "Design Route X in Biodes": the route's design draft becomes the fixes Biodes starts from (marked as from papers)
+  lapply(1:3, function(i) observeEvent(input[[paste0("design_route_", i)]], {
+    ro <- rv$lit$summary$routes[[i]]
+    if (is.null(ro)) return()
+    rv$fix <- draft_fix(ro$draft); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL
+    rv$lit$used <- sprintf("Route %s sent to Biodes (from %s): the design below starts from these studies' values, marked \"published studies\"; edit anything.",
+                           LETTERS[i], ro$based_on)
+    run_design(input$defaults)
+  }))
   observeEvent(input$design, { rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; run_design(input$defaults) })
   # the study kind: guessed from the reading (study type, population, mapping goal), changed by the user
   study_kind <- reactive(rv$kind %||% study_kind_guess(rv$spec %||% rv$a$spec %||% list()))

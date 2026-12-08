@@ -2860,13 +2860,13 @@
       "checksum": "67d754efb29332a93f9e705ba4a58766"
     },
     "app.R": {
-      "checksum": "08f390f8d787a8143fb4f44ef66ace94"
+      "checksum": "ebe5b46c4c9828bfc3fe61525f0eab91"
     },
     "www/bio_suite.svg": {
       "checksum": "8ba1dd998789176d19908d3916950a4d"
     },
     "R/editor.R": {
-      "checksum": "70b1669954baf88816487e8dc5e59478"
+      "checksum": "f0cc1a2fef19b99b0780e9ebe0b48c19"
     },
     "R/sim_editor.R": {
       "checksum": "3fb963db771c7d483e05bacb4118ecd9"
@@ -2878,7 +2878,7 @@
       "checksum": "54c0b10ef009cd66c4d1ff1cfecb7ac3"
     },
     "R/advisor.R": {
-      "checksum": "d374dc257d8dfc8450f2224a90f1642f"
+      "checksum": "28e11900247ad84ac4afe2d593b8d87d"
     }
   },
   "users": null

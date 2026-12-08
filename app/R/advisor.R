@@ -48,5 +48,28 @@ advisor_ui <- function(st) {
                actionButton("ask_lit_key", "Ask with my key", class = "btn-primary btn-sm")))
   if (!is.null(st$error))
     return(div(class = "card p-3 mb-3", intro, div(class = "alert alert-warning mb-0", st$error)))
-  div(class = "card p-3 mb-3 advisor-answer", intro, shiny::markdown(st$markdown))
+  routes <- st$summary$routes %||% list()
+  btns <- lapply(seq_along(routes), function(i) {
+    ro <- routes[[i]]
+    if (!length(ro$draft$fields) && !length(ro$draft$factors)) return(NULL)
+    div(class = "mb-2", actionButton(paste0("design_route_", i), sprintf("Design Route %s in Biodes (%s%s)", LETTERS[i],
+        gsub("_", " ", ro$approach), if (isTRUE(ro$templates_only)) ", from method templates" else ""), class = "btn-primary btn-sm"),
+        span(class = "small text-muted ms-2", "starts the design from these studies' layout, replicates, units, response and factors; edit anything"))
+  })
+  div(class = "card p-3 mb-3 advisor-answer", intro, shiny::markdown(st$markdown),
+      if (length(Filter(Negate(is.null), btns))) div(class = "mt-3", h5("Plan it with Biodes"), btns),
+      if (!is.null(st$used)) div(class = "alert alert-success small mt-2", st$used))
+}
+
+# the fix Biodes starts from for one route: values from the papers, marked as such (attr "papers": path -> studies)
+draft_fix <- function(dr) {
+  f <- dr$fields %||% list()
+  fix <- list()
+  for (k in names(f)) fix[[k]] <- if (k == "design.reps") as.integer(f[[k]]) else f[[k]]
+  if (length(dr$factors)) fix$factors <- lapply(dr$factors, function(x) list(name = x$name, levels = as.list(unlist(x$levels)),
+                                                                          n_levels = length(unlist(x$levels))))
+  papers <- dr$sources %||% list()
+  if (length(dr$factors)) papers$factors <- paste(vapply(dr$factors, function(x) x$source, ""), collapse = "; ")
+  attr(fix, "papers") <- papers
+  fix
 }

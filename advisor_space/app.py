@@ -49,6 +49,18 @@ NOTICE = (
     f"papers)**: contact the author ({CONTACT}) to use it.\n")
 
 
+def route_summary(r, ro):
+    """A route for BioCore: its plan steps and the design draft Biodes starts from (values with their papers)."""
+    ids = {**{k["sid"]: k["card"]["pmcid"] for k in r["kept"]}, **{t: c["pmcid"] for t, c in r.get("template_ids", {}).items()}}
+    dr = ro.get("draft") or {}
+    cite = lambda xs: ", ".join(f"{x} {ids.get(x, '')}".strip() for x in xs)
+    return {"approach": ro["approach"], "based_on": cite(ro["sids"] or ro["tids"]), "templates_only": not ro["sids"],
+            "steps": [s["step"] for s in ro["plan"]["steps"]],
+            "draft": {"fields": dr.get("fields", {}), "sources": {k: cite(v) for k, v in dr.get("sources", {}).items()},
+                      "factors": [{"name": f["name"], "levels": f["levels"], "source": cite([f["from"]]), "quote": f["quote"]}
+                                  for f in dr.get("factors", [])]}}
+
+
 def ask(question, gemini_key):
     question = (question or "").strip()
     if not question:
@@ -72,7 +84,7 @@ def ask(question, gemini_key):
     r = rows[0]
     summary = {"question": question, "read": r["read"], "studies": [k["card"]["pmcid"] for k in r["kept"]],
                "templates": [c["pmcid"] for c in r.get("templates", [])],
-               "routes": [{"approach": ro["approach"], "steps": [s["step"] for s in ro["plan"]["steps"]]} for ro in r.get("routes", [])],
+               "routes": [route_summary(r, ro) for ro in r.get("routes", [])],
                "values": r.get("values", []), "model": be.usage(), "advisor": advise.VERSION, "data": MAN.get("advisor_version")}
     return NOTICE + "\n" + body, summary
 

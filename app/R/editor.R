@@ -18,6 +18,7 @@ num1 <- function(x) { x <- suppressWarnings(as.numeric(unlist(x))); if (length(x
 
 # where a value came from: you (in the app), the intent model, a power calculation, published studies, a default, or the text
 value_source <- function(path, spec, fix, has_value = TRUE) {
+  if (!is.null(attr(fix, "papers")[[path]])) return("published")
   if (path %in% names(fix)) return("you")
   a <- paste(unlist(spec$assumptions[[path]]), collapse = " ")
   if (nzchar(a)) {
@@ -69,7 +70,7 @@ editor_ui <- function(a, spec, book, fix) {
     x <- f[[i]]
     lv <- unlist(x$levels); if (!length(lv) && !is.null(x$n_levels)) lv <- paste0(x$name, "_", seq_len(x$n_levels))
     named <- length(unlist(x$levels)) > 0 && !all(grepl(paste0("^", x$name, "_[0-9]+$"), lv))
-    src <- if ("factors" %in% names(fix)) "you" else if (nzchar(paste(unlist(spec$assumptions[[paste0("factors.", x$name)]]), collapse = ""))) "model" else if (named) "text" else "default"
+    src <- if (!is.null(attr(fix, "papers")$factors)) "published" else if ("factors" %in% names(fix)) "you" else if (nzchar(paste(unlist(spec$assumptions[[paste0("factors.", x$name)]]), collapse = ""))) "model" else if (named) "text" else "default"
     param_row(paste("Factor:", x$name),
               if (i == 1) "The first factor is the treatment the goal is about. Its first level is the reference every comparison is made against."
               else "Crossed with the factors above. Remove it if it is not something you compare.",
@@ -96,7 +97,7 @@ editor_ui <- function(a, spec, book, fix) {
               value_source("design.reps", spec, fix), reps_range(a, spec)),
     param_row("Design", "How units are grouped and randomized. Blocks absorb benches, days or field strips.",
               selectInput("p_design", NULL, unique(c(cur_design, designs)), selected = cur_design, width = "100%"),
-              if ("design.chosen" %in% names(fix)) "you" else "default",
+              if (!is.null(attr(fix, "papers")[["design.chosen"]])) "published" else if ("design.chosen" %in% names(fix)) "you" else "default",
               "rcbd: complete blocks; crd: no blocks; factorial: two or more factors crossed; split: one factor on whole plots; alpha: incomplete blocks for many entries."),
     h4(class = "group-h", "Outcome and power"),
     param_row("Primary outcome", "The one measurement the study is sized for; others are secondary.",
@@ -130,10 +131,13 @@ editor_ui <- function(a, spec, book, fix) {
 
 # the inputs that differ from what Biodes used become fixes; earlier fixes are kept
 collect_fix <- function(input, spec, book, fix) {
+  before <- names(fix)
+  papers <- attr(fix, "papers") %||% list()
   set <- function(path, new, old) {
     if (is.null(new) || (length(new) == 1 && (is.na(new) || identical(new, "")))) return()
     if (identical(as.character(new), as.character(old))) return()
     fix[[path]] <<- new
+    papers[[path]] <<- NULL          # changed by the user: no longer the papers' value
   }
   f <- spec$factors %||% list()
   nf <- list(); changed <- FALSE
@@ -147,7 +151,7 @@ collect_fix <- function(input, spec, book, fix) {
   }
   nn <- trimws(input$f_new_name %||% ""); nl <- trimws(strsplit(input$f_new_lv %||% "", ",")[[1]]); nl <- nl[nzchar(nl)]
   if (nzchar(nn) && length(nl) >= 2) { nf[[length(nf) + 1]] <- list(name = nn, levels = as.list(nl), n_levels = length(nl)); changed <- TRUE }
-  if (changed) fix$factors <- nf
+  if (changed) { fix$factors <- nf; papers$factors <- NULL }
   # compared with what the inputs showed (the same fallbacks), so an untouched input is never a change
   g0 <- str1(spec$analysis$goals); set("analysis.goals", input$p_goal, if (nzchar(g0)) g0 else "treatment_effect")
   eu <- spec$experimental_unit; eu <- if (is.list(eu)) str1(eu$name %||% eu$unit %||% eu) else str1(eu)
@@ -163,10 +167,13 @@ collect_fix <- function(input, spec, book, fix) {
   set("power.alpha", input$p_alpha, num1(pw$alpha) %|na|% 0.05)
   set("power.target", input$p_power, num1(pw$power %||% pw$target) %|na|% 0.8)
   # a new effect size or power target should resize the study: let the power calculation set the replicates again
+  # (only for what changed now: replicates the papers gave stay when the user edits something else)
+  now <- setdiff(names(fix), before); if (changed) now <- union(now, "factors")
   if (any(c("power.p_reference", "power.p_treatment", "power.minimum_detectable_difference", "power.residual_sd",
-            "power.alpha", "power.target", "primary_outcome.type", "factors") %in% names(fix)) &&
+            "power.alpha", "power.target", "primary_outcome.type", "factors") %in% now) &&
       identical(as.integer(input$p_reps), as.integer(num1(spec$design$reps)))) fix[["design.reps"]] <- NULL
   if ("analysis.goals" %in% names(fix)) fix[["analysis.goals"]] <- as.list(fix[["analysis.goals"]])
+  attr(fix, "papers") <- papers
   fix
 }
 

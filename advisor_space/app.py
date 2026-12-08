@@ -6,6 +6,17 @@ import gzip, json, os, sys
 import gradio as gr
 from huggingface_hub import snapshot_download
 
+# ZeroGPU hardware requires one @spaces.GPU function at startup; the advisor needs no GPU (Gemini does the
+# thinking), so this one is never called and the app runs on the Space's CPU.
+try:
+    import spaces
+
+    @spaces.GPU
+    def _zerogpu_check():
+        return None
+except ImportError:          # CPU hardware or a local run
+    pass
+
 DATA = os.environ.get("ADVISOR_DATA", "nirwan1265/biodes-advisor-cards")
 ROOT = snapshot_download(DATA, repo_type="dataset", revision=os.environ.get("ADVISOR_REVISION") or None,
                          token=os.environ.get("HF_TOKEN") or None)

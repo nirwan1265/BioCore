@@ -33,7 +33,7 @@ advisor_contact <- function() sprintf("mailto:%s?subject=BioCore%%20full%%20advi
                                       Sys.getenv("BIOCORE_REPORT_EMAIL", "tandukar.nirwan@gmail.com"))
 
 # the panel: what it is, a key field when none is known, then the answer
-advisor_ui <- function(st, has_key) {
+advisor_ui <- function(st) {
   if (is.null(st)) return(NULL)
   intro <- div(class = "alert alert-secondary small mb-2",
     strong("Literature advisor, trial (smaller model). "),
@@ -41,10 +41,11 @@ advisor_ui <- function(st, has_key) {
     "Be specific and clear: name the organism, what you want to find, test or develop, and the trait, treatment or gene. ",
     "Every study, quote and number shown is checked against the records; the full advisor (Qwen2.5-72B, same papers) ",
     "judges and plans better: ", tags$a(href = advisor_contact(), "contact the author"), " to use it.")
-  if (isTRUE(st$need_key) && !has_key)
+  if (isTRUE(st$need_key))
     return(div(class = "card p-3 mb-3", intro,
+               div(class = "alert alert-warning", st$why %||% "The shared Gemini key has no free requests left right now."),
                passwordInput("lit_key", "Your Gemini API key (free at aistudio.google.com; used for this request only)", width = "420px"),
-               actionButton("ask_lit_key", "Ask with this key", class = "btn-primary btn-sm")))
+               actionButton("ask_lit_key", "Ask with my key", class = "btn-primary btn-sm")))
   if (!is.null(st$error))
     return(div(class = "card p-3 mb-3", intro, div(class = "alert alert-warning mb-0", st$error)))
   div(class = "card p-3 mb-3 advisor-answer", intro, shiny::markdown(st$markdown))

@@ -53,14 +53,19 @@ def ask(question, gemini_key):
     question = (question or "").strip()
     if not question:
         return NOTICE + "\nType a research question.", {}
-    key = (gemini_key or "").strip() or os.environ.get("GEMINI_API_KEY", "")
+    own = (gemini_key or "").strip()
+    key = own or os.environ.get("GEMINI_API_KEY", "")      # the visitor's key, else the Space owner's shared key
     if not key:
-        return NOTICE + "\nThis trial needs a Gemini API key (free at aistudio.google.com).", {}
+        return NOTICE + "\nThis trial needs a Gemini API key (free at aistudio.google.com).", {"need_key": True}
     be = gemini.Gemini(key=key, cache=os.path.join("/tmp", "gemini_cache"))
     try:
         rows = advise.answer_all([question], CARDS, IDF, be)
     except SystemExit as e:                 # Google refused (bad key, quota, overload)
-        return NOTICE + f"\n**Gemini did not answer:** {e}", {"error": str(e)}
+        msg = str(e)
+        if not own and ("quota" in msg or "API key" in msg or "API_KEY" in msg):
+            return (NOTICE + "\n**The shared Gemini key has no free requests left right now.** Paste your own Gemini "
+                    "API key (free at aistudio.google.com) to continue.", {"need_key": True, "error": msg})
+        return NOTICE + f"\n**Gemini did not answer:** {msg}", {"error": msg}
     text = advise.report_text(rows, {"version": advise.VERSION, "cards": len(CARDS), "job": "trial",
                                      "model": be.model})
     body = text.split("\n", 2)[2] if text.startswith("# ") else text      # the run header is for cluster reports
@@ -75,7 +80,7 @@ def ask(question, gemini_key):
 with gr.Blocks(title="BioCore literature advisor (trial)") as demo:
     gr.Markdown("# BioCore literature advisor (trial)\nWhat published studies did for your question, and plans built from them.")
     q = gr.Textbox(label="Research question", lines=3)
-    k = gr.Textbox(label="Your Gemini API key (used for this request only)", type="password")
+    k = gr.Textbox(label="Your Gemini API key (optional: a shared key is used until its free requests run out)", type="password")
     go = gr.Button("Ask", variant="primary")
     out = gr.Markdown()
     js = gr.JSON(label="Summary")

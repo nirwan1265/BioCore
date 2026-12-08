@@ -267,15 +267,18 @@ server <- function(input, output, session) {
   run_lit <- function() {
     q <- trimws(input$q %||% "")
     if (!nzchar(q)) { rv$lit <- list(error = "Type a research question first."); return() }
-    if (!nzchar(lit_key())) { rv$lit <- list(need_key = TRUE); return() }
+    # no key of the user's: the Space uses its owner's shared key; when that runs out the panel asks for theirs
     withProgress(message = "Reading what published studies did (trial advisor, about 1 to 3 minutes)...", value = 0.3, {
       a <- tryCatch(advisor_ask(q, lit_key()), error = function(e) e)
-      rv$lit <- if (inherits(a, "error")) list(error = conditionMessage(a)) else a
+      rv$lit <- if (inherits(a, "error")) list(error = conditionMessage(a))
+                else if (isTRUE(a$summary$need_key)) list(need_key = TRUE, why = if (nzchar(lit_key()))
+                  "Gemini refused this key; check it or paste another." else NULL)
+                else a
     })
   }
   observeEvent(input$ask_lit, run_lit())
   observeEvent(input$ask_lit_key, run_lit())
-  output$lit_ui <- renderUI(advisor_ui(rv$lit, nzchar(lit_key())))
+  output$lit_ui <- renderUI(advisor_ui(rv$lit))
   observeEvent(input$design, { rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; run_design(input$defaults) })
   # the study kind: guessed from the reading (study type, population, mapping goal), changed by the user
   study_kind <- reactive(rv$kind %||% study_kind_guess(rv$spec %||% rv$a$spec %||% list()))

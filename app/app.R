@@ -172,7 +172,9 @@ composer <- div(class = "composer",
       textAreaInput("q", NULL, value = "", rows = 4, width = "100%",
                     placeholder = "Ask any research question, e.g. RNA-seq of maize roots under low and high nitrogen, 4 plants per condition"),
       div(class = "composer-send", actionButton("design", "Design it", class = "btn-primary"))),
-  div(class = "composer-hint", "Enter to design · Shift+Enter for a new line · every default Biodes fills in is listed and editable"))
+  div(class = "composer-hint", "Enter to design · Shift+Enter for a new line · every default Biodes fills in is listed and editable"),
+  # what published studies did for this question (literature advisor; trial on Gemini, full 72B from the author)
+  div(class = "mt-2", actionButton("ask_lit", "What did published studies do? (trial advisor)", class = "btn-outline-primary btn-sm")))
 
 ui <- page_navbar(
   title = "BioCore",
@@ -181,7 +183,7 @@ ui <- page_navbar(
   fillable = FALSE,
   header = tags$head(tags$style(HTML(css)), tags$script(HTML(js))),
   nav_panel("Design", value = "design",
-            div(class = "page-col", uiOutput("hero"), composer, uiOutput("design_ui"))),
+            div(class = "page-col", uiOutput("hero"), composer, uiOutput("lit_ui"), uiOutput("design_ui"))),
   nav_panel("Simulate", value = "simulate", div(class = "page-col", uiOutput("sim_ui"))),
   nav_panel("Analyze", value = "analyze", div(class = "page-col", uiOutput("ana_ui"))),
   nav_panel("About", value = "about",
@@ -190,7 +192,10 @@ ui <- page_navbar(
                     p(strong("Biodes"), " reads a plain-English description and turns it into a statistically defensible design: ",
                       "experimental unit, blocking, randomized layout, model and the analysis goal. ",
                       strong("Simitall"), " simulates data for that exact design with known effects. ",
-                      strong("Bioana"), " analyses the data with published packages and scores how much of the planted truth it recovered.")),
+                      strong("Bioana"), " analyses the data with published packages and scores how much of the planted truth it recovered. ",
+                      "The ", strong("literature advisor"), " shows what published studies did for the question (about 54,000 ",
+                      "open-access papers read into study records) and builds plans from them; the trial here uses Google Gemini, ",
+                      "the full advisor (Qwen2.5-72B) is available from the author.")),
                 tags$img(src = "bio_suite.svg", style = "max-width: 900px; width: 100%; display: block; margin: 0 auto; background: #f4f6f5; border-radius: 12px; padding: 1rem;"),
                 p(class = "mt-4 text-center", "Source: ", a("Biodes", href = "https://github.com/nirwan1265/BioDesignGPT"), " · ",
                   a("Simitall", href = "https://github.com/nirwan1265/simitall"), " · ",
@@ -254,6 +259,23 @@ server <- function(input, output, session) {
       updateTextInput(session, "sweep_reps", value = paste(sort(unique(pmax(2L, c(2L, r0, r0 + 2L, 2L * r0)))), collapse = ", "))
     })
   }
+  # the literature advisor: the user's Gemini key (advisor panel, reader field, or the server's own), never stored
+  lit_key <- function() {
+    for (k in list(input$lit_key, input$gemini_key, Sys.getenv("GEMINI_API_KEY"))) if (nzchar(k %||% "")) return(k)
+    ""
+  }
+  run_lit <- function() {
+    q <- trimws(input$q %||% "")
+    if (!nzchar(q)) { rv$lit <- list(error = "Type a research question first."); return() }
+    if (!nzchar(lit_key())) { rv$lit <- list(need_key = TRUE); return() }
+    withProgress(message = "Reading what published studies did (trial advisor, about 1 to 3 minutes)...", value = 0.3, {
+      a <- tryCatch(advisor_ask(q, lit_key()), error = function(e) e)
+      rv$lit <- if (inherits(a, "error")) list(error = conditionMessage(a)) else a
+    })
+  }
+  observeEvent(input$ask_lit, run_lit())
+  observeEvent(input$ask_lit_key, run_lit())
+  output$lit_ui <- renderUI(advisor_ui(rv$lit, nzchar(lit_key())))
   observeEvent(input$design, { rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; run_design(input$defaults) })
   # the study kind: guessed from the reading (study type, population, mapping goal), changed by the user
   study_kind <- reactive(rv$kind %||% study_kind_guess(rv$spec %||% rv$a$spec %||% list()))

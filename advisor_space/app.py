@@ -1,0 +1,73 @@
+# BioCore literature advisor, trial version (Gemini). The study records, word weights, trait ontologies and the
+# advisor code are one versioned Hugging Face dataset (ADVISOR_DATA, optional ADVISOR_REVISION), made by
+# BioDesignGPT advisor/export_cards.py. The user's Gemini key is used for their request only and never stored.
+import gzip, json, os, sys
+
+import gradio as gr
+from huggingface_hub import snapshot_download
+
+DATA = os.environ.get("ADVISOR_DATA", "nirwan1265/biodes-advisor-cards")
+ROOT = snapshot_download(DATA, repo_type="dataset", revision=os.environ.get("ADVISOR_REVISION") or None,
+                         token=os.environ.get("HF_TOKEN") or None)
+sys.path.insert(0, os.path.join(ROOT, "code"))
+import advise, gemini, paths, retrieve, traits  # noqa: E402
+
+MAN = json.load(open(os.path.join(ROOT, "manifest.json")))
+CARDS = [json.loads(l) for l in gzip.open(os.path.join(ROOT, "cards.jsonl.gz"), "rt", encoding="utf-8")]
+for c in CARDS:
+    c["_toks"] = retrieve.tokens(advise.card_text(c))
+    t = c.get("techniques") or {}
+    for field, key in (("layout", "layout"), ("population", "population")):
+        if t.get(key) and t[key].get("verified"):
+            t[key]["links"] = paths.LINKS.get((field, t[key].get("kind")), {})
+    for field, key in (("assay", "assays"), ("analysis", "analyses")):
+        for x in t.get(key) or []:
+            x["links"] = paths.LINKS.get((field, x.get("kind")), {})
+IDF = advise.IdfTable(os.path.join(ROOT, "idf.json"))
+OBO = [os.path.join(ROOT, "ontologies", f) for f in sorted(os.listdir(os.path.join(ROOT, "ontologies")))] \
+    if os.path.isdir(os.path.join(ROOT, "ontologies")) else []
+advise.TRAITS = traits.Traits(OBO) if OBO else None
+CONTACT = os.environ.get("ADVISOR_CONTACT", "tandukar.nirwan@gmail.com")
+
+NOTICE = (
+    "> **Trial advisor (smaller model).** These answers are written by Google Gemini from study records of "
+    f"{MAN['cards']:,} open-access papers. Gemini is a smaller, shared model, so be **specific and clear**: name the "
+    "organism, what you want to find, test or develop, and the trait, treatment or gene (e.g. *maize: which nitrogen "
+    "rates keep grain yield, and how were the trials laid out?*). Every study, quote and number below is checked "
+    "against the records, but the judging and the plans are better with the **full advisor (Qwen2.5-72B, same "
+    f"papers)**: [contact the author](mailto:{CONTACT}?subject=BioCore%20full%20advisor) to use it.\n")
+
+
+def ask(question, gemini_key):
+    question = (question or "").strip()
+    if not question:
+        return NOTICE + "\nType a research question.", {}
+    key = (gemini_key or "").strip() or os.environ.get("GEMINI_API_KEY", "")
+    if not key:
+        return NOTICE + "\nThis trial needs a Gemini API key (free at aistudio.google.com).", {}
+    be = gemini.Gemini(key=key, cache=os.path.join("/tmp", "gemini_cache"))
+    try:
+        rows = advise.answer_all([question], CARDS, IDF, be)
+    except SystemExit as e:                 # Google refused (bad key, quota, overload)
+        return NOTICE + f"\n**Gemini did not answer:** {e}", {"error": str(e)}
+    text = advise.report_text(rows, {"version": advise.VERSION, "cards": len(CARDS), "job": "trial",
+                                     "model": be.model})
+    body = text.split("\n", 2)[2] if text.startswith("# ") else text      # the run header is for cluster reports
+    r = rows[0]
+    summary = {"question": question, "read": r["read"], "studies": [k["card"]["pmcid"] for k in r["kept"]],
+               "templates": [c["pmcid"] for c in r.get("templates", [])],
+               "routes": [{"approach": ro["approach"], "steps": [s["step"] for s in ro["plan"]["steps"]]} for ro in r.get("routes", [])],
+               "values": r.get("values", []), "model": be.usage(), "advisor": advise.VERSION, "data": MAN.get("advisor_version")}
+    return NOTICE + "\n" + body, summary
+
+
+with gr.Blocks(title="BioCore literature advisor (trial)") as demo:
+    gr.Markdown("# BioCore literature advisor (trial)\nWhat published studies did for your question, and plans built from them.")
+    q = gr.Textbox(label="Research question", lines=3)
+    k = gr.Textbox(label="Your Gemini API key (used for this request only)", type="password")
+    go = gr.Button("Ask", variant="primary")
+    out = gr.Markdown()
+    js = gr.JSON(label="Summary")
+    go.click(ask, [q, k], [out, js], api_name="advise")
+
+demo.queue(default_concurrency_limit=2).launch()

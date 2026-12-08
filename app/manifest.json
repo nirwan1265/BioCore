@@ -2860,7 +2860,7 @@
       "checksum": "67d754efb29332a93f9e705ba4a58766"
     },
     "app.R": {
-      "checksum": "24923b51f8ee7446c9c5703152c40238"
+      "checksum": "2eb28b6401b4073a396846cc2ac71463"
     },
     "www/bio_suite.svg": {
       "checksum": "8ba1dd998789176d19908d3916950a4d"
@@ -2876,6 +2876,9 @@
     },
     "R/population.R": {
       "checksum": "54c0b10ef009cd66c4d1ff1cfecb7ac3"
+    },
+    "R/advisor.R": {
+      "checksum": "da526d518ff374e259f199e091d60104"
     }
   },
   "users": null

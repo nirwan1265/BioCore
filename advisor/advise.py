@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.6"  # v4.6: a design draft per route for Biodes (layout, replicates, units, response from checked card fields; factors and levels from the model, quoted). v4.5: v4.5: widening pass (rules.tsv topic_term) when fewer than 3 studies match the question's own words; several questions per run fixed. v4.4: v4.4: search terms are names for the topic only (a term repeating an aspect is dropped); templates ranked by the aspects (methods) alone. v4.3: v4.3: search terms for everyday words (heavy rain -> waterlogging), a candidate must hold a whole topic phrase, templates ranked by method words not the topic. v4.2: v4.2: groups and routes ordered by fit to the question (specific thing, topics covered), then size; answers that are not valid JSON retried once. v4.1: second objective when the question fits two; steps checked against the question (optional when they serve only the cited study); plan budget 2600. v4: the main topic must show in the title, topic, start or result (a quote checked there, not in
+VERSION = "paths_v4.7"  # v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit. v4.6: a design draft per route for Biodes (layout, replicates, units, response from checked card fields; factors and levels from the model, quoted). v4.5: v4.5: widening pass (rules.tsv topic_term) when fewer than 3 studies match the question's own words; several questions per run fixed. v4.4: v4.4: search terms are names for the topic only (a term repeating an aspect is dropped); templates ranked by the aspects (methods) alone. v4.3: v4.3: search terms for everyday words (heavy rain -> waterlogging), a candidate must hold a whole topic phrase, templates ranked by method words not the topic. v4.2: v4.2: groups and routes ordered by fit to the question (specific thing, topics covered), then size; answers that are not valid JSON retried once. v4.1: second objective when the question fits two; steps checked against the question (optional when they serve only the cited study); plan budget 2600. v4: the main topic must show in the title, topic, start or result (a quote checked there, not in
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -144,11 +144,17 @@ def majority(values):
     return v, seen[v]
 
 
-def route_draft(route, by):
+def route_draft(route, by, fit=None):
     """A design draft for Biodes from one route's studies (or its templates when it has none): layout, replicates,
     units and response from the cards' checked fields (most common value, with the studies it comes from); factors
-    and levels are added by the model (DRAFT_SCHEMA) and checked against the cited card."""
+    and levels are added by the model (DRAFT_SCHEMA) and checked against the cited card.
+
+    Studies are read best-fitting first (fit: sid -> the same (specific, topics covered) key the routes are ranked
+    on), so that when every study gives a different value the one from the study that best answers the question
+    wins, rather than the one that happens to be numbered first."""
     ids = route["sids"] or route["tids"]
+    if fit:
+        ids = sorted(ids, key=lambda i: (-int(bool(fit.get(i, (False, 0))[0])), -fit.get(i, (False, 0))[1]))
     d, src = {}, {}
     lay = [(i, ((by[i].get("techniques") or {}).get("layout") or {})) for i in ids]
     lay = [(i, x) for i, x in lay if x.get("verified") and x.get("kind") not in (None, "not_stated")]
@@ -159,6 +165,13 @@ def route_draft(route, by):
     if m:
         d["design.reps"], src["design.reps"] = m
     m = majority([(i, (x.get("allocation_unit") or "").strip().lower()) for i, x in lay])
+    if not m:
+        # laboratory studies rarely state a layout, so nothing above fires for them; what the study was run on is
+        # then the population the card does record (its name, not its kind: "primary human trophoblasts", not
+        # "inbred_strains"), which is the same thing Biodes calls the experimental unit.
+        pop = [(i, ((by[i].get("techniques") or {}).get("population") or {})) for i in ids]
+        m = majority([(i, clean(x.get("name") or "").strip().lower()) for i, x in pop
+                      if x.get("verified") and x.get("kind") not in ("not_applicable", None)])
     if m:
         d["experimental_unit"], src["experimental_unit"] = m
     m = majority([(i, (x.get("measured_unit") or "").strip().lower()) for i, x in lay])
@@ -284,17 +297,20 @@ def link(p):
 
 
 def render_card(sid, c, cover):
+    # every line is model-written, so it goes through clean(); a start whose quote is not in the paper is left out
+    # altogether rather than shown with a warning, because its wording is then unsupported like the quote.
     L = [f"  - **{sid}** [{c['pmcid']}]({link(c['pmcid'])}) ({c.get('year', '')}, {c['setting']})" +
-         (f" *(covers {', '.join(cover)} only)*" if cover else "") + f": {c['title']}",
-         f"    - Start: {c['start']['what']} — \"{c['start']['quote']}\"" + ("" if c["start"].get("verified") else " *(quote not found in the paper)*")]
-    L += [f"    - Step {k}: {s['step']} — \"{s['quote']}\"" for k, s in enumerate(c.get("steps", []), 1)]
+         (f" *(covers {', '.join(cover)} only)*" if cover else "") + f": {clean(c['title'])}"]
+    if c["start"].get("verified"):
+        L.append(f"    - Start: {clean(c['start']['what'])} — \"{clean(c['start']['quote'])}\"")
+    L += [f"    - Step {k}: {clean(s['step'])} — \"{clean(s['quote'])}\"" for k, s in enumerate(c.get("steps", []), 1)]
     L += technique_lines(c.get("techniques"))
     genes = [g for g in c.get("genes") or [] if g.get("role") in ("studied", "candidate")]
     if genes:
-        L.append("    - Genes: " + ", ".join(f"{g['name']} ({g['role']})" for g in genes))
+        L.append("    - Genes: " + ", ".join(f"{clean(g['name'])} ({g['role']})" for g in genes))
     o = c["outcome"]
-    L += [f"    - Found: {o['measure']} {o['direction'].replace('_', ' ')}: {o['what']}" +
-          (f" — \"{o['quote']}\"" if o.get("verified") else " *(no checked quote for the result)*")]
+    L += [f"    - Found: {clean(o['measure'])} {o['direction'].replace('_', ' ')}: {clean(o['what'])}" +
+          (f" — \"{clean(o['quote'])}\"" if o.get("verified") else " *(no checked quote for the result)*")]
     return L
 
 
@@ -554,7 +570,7 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
                                    [card_brief(t, by[t]) + "\n(method template: same objective, another topic)" for t in route["tids"]])
             plan_jobs.append((route, (PLAN_SYSTEM, f"Question: {r['question']}\nSpecific thing asked: {r['read'].get('specific', '')}\n"
                                                    f"Route: {route['approach'].replace('_', ' ')}\n\nStudy paths:\n\n{briefs}", PLAN_SCHEMA), by))
-            route["draft"] = route_draft(route, by)
+            route["draft"] = route_draft(route, by, fit)
             draft_jobs.append((route, by, (DRAFT_SYSTEM, f"Question: {r['question']}\n\nStudy paths:\n\n{briefs}", DRAFT_SCHEMA)))
         if r["read"].get("asks_for_value") and r["kept"]:
             value_jobs.append((r, (VALUE_SYSTEM, f"Question: {r['question']}\n\nStudy paths:\n\n" +

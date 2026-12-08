@@ -22,7 +22,9 @@ advisor_ask <- function(question, key, url = advisor_url(), timeout = 900, token
     k <- which(trimws(lines) == "event: complete")
     if (!length(k)) stop("the advisor stopped before answering: ", substr(g$text %||% "", 1, 300))
     d <- jsonlite::fromJSON(sub("^data:\\s*", "", lines[k[1] + 1]), simplifyVector = FALSE)
-    return(list(markdown = d[[1]], summary = d[[2]]))
+    # the Space starts with its own trial notice (a quote block); the BioCore panel shows its own above it
+    md <- sub("^(>[^\n]*\n)+\n?", "", d[[1]])
+    return(list(markdown = md, summary = d[[2]]))
   }
   stop("no advisor at ", url)
 }

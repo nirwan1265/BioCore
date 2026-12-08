@@ -46,7 +46,7 @@ NOTICE = (
     "organism, what you want to find, test or develop, and the trait, treatment or gene (e.g. *maize: which nitrogen "
     "rates keep grain yield, and how were the trials laid out?*). Every study, quote and number below is checked "
     "against the records, but the judging and the plans are better with the **full advisor (Qwen2.5-72B, same "
-    f"papers)**: [contact the author](mailto:{CONTACT}?subject=BioCore%20full%20advisor) to use it.\n")
+    f"papers)**: contact the author ({CONTACT}) to use it.\n")
 
 
 def ask(question, gemini_key):

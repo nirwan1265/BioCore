@@ -270,6 +270,8 @@ everyday or broad term, then the words papers use, separated by `;`) are searche
 judged, and the report says which words the search was widened to. Rows are data (add more any time); they apply
 only when every word of the row's term is in the question. `export_cards.py` ships rules.tsv with the code.
 
+v4.7: **cleaner reports, fuller drafts.** A study's start line is left out when its quote is not in the paper (it used to be shown with a warning); every model-written line (title, start, steps, genes, result) is cleaned of stray Chinese or Korean characters. The design draft reads a route's studies best-fitting first, so when every study names a different response the best-fitting study's wins, and when no study states a layout (most laboratory work) the experimental unit comes from the population the card records. To update the Space: upload `advisor/advise.py` to `code/` in the dataset and restart the Space.
+
 v4.6: **the advisor hands Biodes a design draft per route.** Layout (StudyForge design from the cards' layout
 kind), replicates (the number in the cards' replication phrase), experimental and measured units, and response are
 the most common checked values among the route's studies, each with the studies it comes from. Treatment factors

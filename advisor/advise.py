@@ -700,6 +700,27 @@ def route_lines(r):
     return L
 
 
+def route_markdown(r, ro, n):
+    """One route on its own, for a tab in BioCore: its plan and draft, what to decide, then the studies it rests on."""
+    L = route_lines(dict(r, routes=[ro]))
+    if L:
+        L[0] = L[0].replace("**Route A:", f"**Route {chr(65 + n)}:", 1)
+    decide = ro["plan"].get("decide", [])
+    if decide:
+        L += ["#### What you must decide", ""] + [f"- {d}" for d in decide] + [""]
+    kept = {k["sid"]: k for k in r["kept"]}
+    if ro["sids"]:
+        L += ["#### The studies this route comes from", ""]
+        for sid in ro["sids"]:
+            L += render_card(sid, kept[sid]["card"], kept[sid]["covers"])
+    elif ro["tids"]:
+        L += ["#### Method templates this route comes from (same kind of study, another topic)", ""]
+        for t in ro["tids"]:
+            L += render_card(t, r["template_ids"][t], [])
+    return "\n".join(L)
+
+
+
 class Fake:
     def run(self, jobs):
         out = []

@@ -32,33 +32,47 @@ advisor_ask <- function(question, key, url = advisor_url(), timeout = 900, token
 advisor_contact <- function() sprintf("mailto:%s?subject=BioCore%%20full%%20advisor",
                                       Sys.getenv("BIOCORE_REPORT_EMAIL", "tandukar.nirwan@gmail.com"))
 
-# the panel: what it is, a key field when none is known, then the answer
+# the panel: what it is, a key field when none is known, then one tab per route (its plan, draft and studies, with a
+# button that designs it in Biodes), a tab to design from the question alone, and the full report
 advisor_ui <- function(st) {
   if (is.null(st)) return(NULL)
-  intro <- div(class = "alert alert-secondary small mb-2",
+  intro <- div(class = "advisor-intro small mb-2",
     strong("Literature advisor, trial (smaller model). "),
-    "Answers come from study records of about 54,000 open-access papers, written by Google Gemini with your key. ",
-    "Be specific and clear: name the organism, what you want to find, test or develop, and the trait, treatment or gene. ",
-    "Every study, quote and number shown is checked against the records; the full advisor (Qwen2.5-72B, same papers) ",
+    "Routes come from study records of about 54,000 open-access papers, read by Google Gemini. ",
+    "Be specific: name the organism, what you want to find or test, and the trait, treatment or gene. ",
+    "Every study, quote and number is checked against the records; the full advisor (Qwen2.5-72B, same papers) ",
     "judges and plans better: ", tags$a(href = advisor_contact(), "contact the author"), " to use it.")
   if (isTRUE(st$need_key))
     return(div(class = "card p-3 mb-3", intro,
-               div(class = "alert alert-warning", st$why %||% "The shared Gemini key has no free requests left right now."),
+               div(class = "alert alert-warning", st$why %||% "The shared Gemini key has no requests left right now."),
                passwordInput("lit_key", "Your Gemini API key (free at aistudio.google.com; used for this request only)", width = "420px"),
                actionButton("ask_lit_key", "Ask with my key", class = "btn-primary btn-sm")))
   if (!is.null(st$error))
-    return(div(class = "card p-3 mb-3", intro, div(class = "alert alert-warning mb-0", st$error)))
+    return(div(class = "card p-3 mb-3", intro, div(class = "alert alert-warning mb-0",
+               "The literature advisor did not answer (", st$error, "). The design below comes from your question alone.")))
   routes <- st$summary$routes %||% list()
-  btns <- lapply(seq_along(routes), function(i) {
+  route_tab <- function(i) {
     ro <- routes[[i]]
-    if (!length(ro$draft$fields) && !length(ro$draft$factors)) return(NULL)
-    div(class = "mb-2", actionButton(paste0("design_route_", i), sprintf("Design Route %s in Biodes (%s%s)", LETTERS[i],
-        gsub("_", " ", ro$approach), if (isTRUE(ro$templates_only)) ", from method templates" else ""), class = "btn-primary btn-sm"),
-        span(class = "small text-muted ms-2", "starts the design from these studies' layout, replicates, units, response and factors; edit anything"))
-  })
-  div(class = "card p-3 mb-3 advisor-answer", intro, shiny::markdown(st$markdown),
-      if (length(Filter(Negate(is.null), btns))) div(class = "mt-3", h5("Plan it with Biodes"), btns),
-      if (!is.null(st$used)) div(class = "alert alert-success small mt-2", st$used))
+    nav_panel(sprintf("Route %s: %s", LETTERS[i], gsub("_", " ", ro$approach)), value = paste0("route_", i),
+      div(class = "route-pane",
+          div(class = "route-go",
+              actionButton(paste0("design_route_", i), "Design this experiment", class = "btn-primary route-design"),
+              span(class = "small text-muted",
+                   if (isTRUE(ro$templates_only)) "Biodes starts from these method templates' layout and units; edit anything."
+                   else "Biodes starts from these studies' layout, replicates, units, response and factors; edit anything.")),
+          shiny::markdown(ro$markdown %||% "")))
+  }
+  scratch <- nav_panel("Start from scratch", value = "scratch",
+    div(class = "route-pane",
+        p("Design from your question alone, without the published studies: Biodes fills what you did not say with ",
+          "its defaults, and every one of them is listed and editable."),
+        actionButton("design_scratch", "Design it from my question", class = "btn-primary route-design")))
+  full <- nav_panel("Full report", value = "full", div(class = "route-pane", shiny::markdown(st$markdown)))
+  tabs <- c(lapply(seq_along(routes), route_tab), list(scratch, full))
+  div(class = "advisor-answer mb-3", intro,
+      if (nzchar(st$summary$overview %||% "")) div(class = "advisor-overview", shiny::markdown(sub("^##\\s*Q\\d+\\.\\s*", "## ", st$summary$overview))),
+      if (!length(routes)) div(class = "alert alert-warning", "No route could be built from the studies; see the full report, or start from scratch."),
+      do.call(navset_card_tab, c(list(id = "route_tabs"), tabs)))
 }
 
 # the fix Biodes starts from for one route: values from the papers, marked as such (attr "papers": path -> studies)

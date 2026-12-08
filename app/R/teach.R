@@ -259,7 +259,7 @@ feature_plot <- function(res, d, id) {
   ggplot2::ggplot(r, ggplot2::aes(true, estimate, colour = status)) +
     ggplot2::geom_abline(slope = 1, intercept = 0, linetype = 2, colour = "grey50") +
     ggplot2::geom_jitter(width = 0.03, height = 0, size = 1.8, alpha = 0.8) +
-    ggplot2::scale_colour_manual(values = c("planted, found" = "#2f6b4f", "planted, missed" = "#e0a030", "false call" = "#c0392b", "no change" = "grey70")) +
+    ggplot2::scale_colour_manual(values = c("planted, found" = "#2B4C7E", "planted, missed" = "#e0a030", "false call" = "#c0392b", "no change" = "grey70")) +
     ggplot2::labs(x = "planted log2 change (Simitall)", y = "estimated log2 change (Bioana)", colour = NULL,
                   title = sprintf("%s, %s: every feature, planted vs estimated (adjusted p < 0.05 = called)", id, rename_terms(r$contrast[1] %||% "", term_names(d)))) +
     ggplot2::theme_minimal(base_size = 12) + ggplot2::theme(legend.position = "bottom", legend.direction = "vertical")

@@ -112,6 +112,11 @@ class P(unittest.TestCase):
         small = advise.answer_all(qs, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual([[k["card"]["pmcid"] for k in r["kept"]] for r in full], [[k["card"]["pmcid"] for k in r["kept"]] for r in small])
         self.assertIn("Route A", advise.report_text(small, {"version": "v", "cards": 2, "job": "t"}))
+        # one route on its own, for a tab in BioCore: its letter, its plan, then the studies it rests on
+        rm = advise.route_markdown(small[0], small[0]["routes"][0], 1)
+        self.assertIn("**Route B: treatment trial**", rm)
+        self.assertIn("#### The studies this route comes from", rm)
+        self.assertIn("**S1**", rm)
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

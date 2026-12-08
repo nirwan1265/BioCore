@@ -27,14 +27,15 @@ examples <- c(
   "Short prompt (Biodes fills the rest with defaults)" =
     "rnaseq arabidopsis in low nitrogen experiment. design it.")
 
-# ---- look: dark, one centred column; the question box is the centre of the page ----
-pal <- list(bg = "#1a211e", surface = "#212a26", raised = "#29342f", line = "#36433d",
-            fg = "#e3ebe6", muted = "#a2b3aa", leaf = "#8fcfa6", amber = "#e2b062", sky = "#93b6f2")
-theme <- bs_theme(version = 5, bg = pal$bg, fg = pal$fg, primary = pal$leaf, secondary = pal$muted,
+# ---- look: light slate and blues (dark slate #1F1F20, steel blue #2B4C7E, light blue #567EBB, soft gray #DCE0E6),
+# Times New Roman; one centred column, the question box at the centre of the page ----
+pal <- list(bg = "#eef0f3", surface = "#ffffff", raised = "#DCE0E6", line = "#c4cbd5",
+            fg = "#1F1F20", muted = "#535d6b", leaf = "#2B4C7E", amber = "#8a5a00", sky = "#567EBB")
+theme <- bs_theme(version = 5, bg = pal$bg, fg = pal$fg, primary = pal$leaf, secondary = pal$muted, warning = pal$sky,
                   "font-size-base" = "1.0625rem", "border-color" = pal$line, "card-bg" = pal$surface,
                   "input-bg" = pal$raised, "input-border-color" = pal$line, "link-color" = pal$leaf,
-                  base_font = font_collection(font_google("Source Sans 3", wght = c(400, 600, 700), local = FALSE),
-                                              "system-ui", "-apple-system", "Segoe UI", "Helvetica", "Arial", "sans-serif"))
+                  base_font = font_collection("Times New Roman", "Times", "Liberation Serif", "serif"),
+                  heading_font = font_collection("Times New Roman", "Times", "Liberation Serif", "serif"))
 css_vars <- paste0(":root { ", paste0("--", names(pal), ":", unlist(pal), ";", collapse = " "), " }")
 css <- paste0(css_vars, "
 body { background: var(--bg); }
@@ -82,16 +83,16 @@ body { background: var(--bg); }
 .design-sentence { font-size: 1.5rem; font-weight: 600; line-height: 1.3; max-width: 60ch; margin: .2rem 0 .4rem; }
 .design-model { color: var(--muted); margin-bottom: 1.1rem; }
 .design-model code { color: var(--leaf); }
-.ask { border: 1px solid var(--amber); background: rgba(226,176,98,.07); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+.ask { border: 1px solid var(--amber); background: rgba(138,90,0,.05); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
 .ask h3 { font-size: 1.2rem; font-weight: 700; color: var(--amber); margin-bottom: .2rem; }
 .ask .q { font-weight: 600; margin: .8rem 0 .25rem; max-width: 75ch; }
-.ask.alt { border-color: var(--sky); background: rgba(147,182,242,.07); }
-.ask.rep { border-color: var(--leaf); background: rgba(143,207,166,.06); }
+.ask.alt { border-color: var(--sky); background: rgba(86,126,187,.07); }
+.ask.rep { border-color: var(--leaf); background: rgba(43,76,126,.05); }
 .ask.rep h3 { color: var(--leaf); }
 .rep-note { color: var(--muted); margin-bottom: .6rem; max-width: 75ch; }
 .rep-q { font-weight: 600; margin: 1rem 0 .4rem; display: flex; align-items: baseline; gap: .55rem; }
 .rep-num { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 999px;
-  background: var(--leaf); color: #13201a; font-size: .85rem; font-weight: 700; flex: none; }
+  background: var(--leaf); color: #ffffff; font-size: .85rem; font-weight: 700; flex: none; }
 .rep-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
 .rep-row .shiny-input-container { margin-bottom: 0; }
 .rep-inline { color: var(--muted); }
@@ -111,10 +112,11 @@ body { background: var(--bg); }
 .nav-underline .nav-link { color: var(--muted); font-weight: 700; font-size: 1.05rem; padding: .5rem 0; }
 .nav-underline .nav-link.active { color: var(--fg); border-bottom-color: var(--leaf); }
 .tab-content > .tab-pane > .ask, .tab-content > .tab-pane > .card { margin-top: .25rem; }
-.ask.pop { border-color: var(--sky); background: rgba(147,182,242,.06); }
+.ask.pop { border-color: var(--sky); background: rgba(86,126,187,.06); }
 .ask.pop h3 { color: var(--sky); }
 .ask.alt h3 { color: var(--sky); }
-.alert-warning { background: rgba(226,176,98,.1); border-color: var(--amber); color: var(--fg); }
+.alert-warning { background: rgba(138,90,0,.07); border-color: var(--amber); color: var(--fg); }
+.alert-success { background: rgba(43,76,126,.08); border-color: var(--leaf); color: var(--fg); }
 .prow { display: grid; grid-template-columns: minmax(170px, 1.15fr) minmax(170px, 1fr) minmax(170px, 1fr);
         gap: .5rem 1.25rem; padding: .7rem 0; border-bottom: 1px solid var(--line); align-items: start; }
 .prow .form-group, .prow .shiny-input-container { margin-bottom: 0; }
@@ -123,15 +125,29 @@ body { background: var(--bg); }
 .prow-range { margin-top: .35rem; }
 .group-h { font-size: 1.1rem; font-weight: 700; color: var(--leaf); margin: 1.3rem 0 .2rem; }
 .src-chip { display: inline-block; font-size: .8rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; }
-.src.text { background: rgba(143,207,166,.16); color: #a9dcbb; } .src.model { background: rgba(147,182,242,.16); color: #b3cbf6; }
-.src.default, .src.simdefault { background: rgba(226,176,98,.16); color: #ecc283; } .src.power { background: rgba(190,160,240,.16); color: #cdb6f4; }
-.src.published { background: rgba(120,200,215,.16); color: #9fd6e1; } .src.you { background: var(--leaf); color: #13201a; }
-.src.unset { background: rgba(162,179,170,.14); color: var(--muted); }
+.src.text { background: rgba(43,76,126,.12); color: #2B4C7E; } .src.model { background: rgba(86,126,187,.16); color: #2d568f; }
+.src.default, .src.simdefault { background: rgba(138,90,0,.12); color: #7a5000; } .src.power { background: rgba(95,70,150,.12); color: #4f3a85; }
+.src.published { background: var(--sky); color: #ffffff; } .src.you { background: var(--leaf); color: #ffffff; }
+.src.unset { background: rgba(83,93,107,.12); color: var(--muted); }
 .legend-chips .src-chip { margin-right: .35rem; }
 .nav-pills .nav-link { color: var(--muted); font-weight: 600; } .nav-pills .nav-link.active { background: var(--raised); color: var(--fg); }
 table.dataTable { font-size: .95rem; }
 pre, .shiny-text-output { background: var(--surface); color: var(--fg); border-color: var(--line); }
 .empty-step { max-width: 820px; margin: 12vh auto; color: var(--muted); font-size: 1.15rem; }
+/* literature advisor: one tab per route */
+.advisor-intro { color: var(--muted); }
+.advisor-overview { background: var(--surface); border-left: 3px solid var(--leaf); padding: .5rem .9rem; margin-bottom: .8rem; }
+.advisor-overview p { margin: .3rem 0; }
+.advisor-overview h2 { font-size: 1.3rem; font-weight: 700; margin: .2rem 0 .3rem; }
+.btn-warning, .btn-warning:hover { color: #ffffff; }
+.advisor-answer .card-header { background: var(--raised); }
+.advisor-answer .nav-link { color: var(--muted); font-weight: 700; }
+.advisor-answer .nav-link.active { color: var(--leaf); }
+.route-pane { padding: .4rem .2rem; }
+.route-pane h4 { font-size: 1.1rem; font-weight: 700; color: var(--leaf); margin: 1.2rem 0 .4rem; }
+.route-go { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .7rem .9rem; margin-bottom: 1rem;
+  background: var(--raised); border-radius: 10px; }
+.route-design { border-radius: 999px; font-weight: 700; padding: .4rem 1.2rem; }
 @media (max-width: 900px) { .prow { grid-template-columns: 1fr; } .design-sentence { font-size: 1.25rem; } .hero { margin-top: 4vh; } }
 @media (prefers-reduced-motion: no-preference) { .composer-box { transition: border-color .15s ease; } }
 ")
@@ -140,13 +156,18 @@ js <- "
 $(document).on('input', '#q', function() {
   var ex = $('#ex'); if (ex.val() && this.value !== ex.val()) ex.val('').trigger('change');
 });
+$(document).on('shiny:connected', function() {
+  Shiny.addCustomMessageHandler('scroll_to', function(id) {
+    setTimeout(function() { var el = document.getElementById(id); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 300);
+  });
+});
 $(document).on('keydown', '#q', function(e) {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); Shiny.setInputValue('q', this.value); $('#design').click(); }
 });"
 # plots follow the page colours
 dark_plot <- function(p) {
   if (!inherits(p, "ggplot")) return(p)
-  p + ggplot2::theme(text = ggplot2::element_text(colour = pal$fg), axis.text = ggplot2::element_text(colour = pal$muted),
+  p + ggplot2::theme(text = ggplot2::element_text(colour = pal$fg, family = "serif"), axis.text = ggplot2::element_text(colour = pal$muted),
                      plot.background = ggplot2::element_rect(fill = pal$surface, colour = NA),
                      panel.background = ggplot2::element_rect(fill = pal$surface, colour = NA),
                      panel.grid = ggplot2::element_line(colour = pal$line), legend.background = ggplot2::element_rect(fill = pal$surface, colour = NA),
@@ -161,20 +182,18 @@ composer <- div(class = "composer",
       # who reads the question: the Biodes intent model (free, the default) or Google's Gemini (free tier, a key);
       # either answer goes through the same checks in Biodes. A bigger Biodes model is available from the author.
       div(class = "opt", selectInput("reader", NULL, width = "250px", selectize = FALSE, choices = c(
-        "Reader: Biodes model (free)" = "biodes", "Reader: Google Gemini (free tier)" = "gemini"))),
+        "Reader: Biodes model (free)" = "biodes", "Reader: Google Gemini" = "gemini"))),
       div(class = "opt", tags$a(class = "reader-more", href = sprintf("mailto:%s?subject=BioCore%%20bigger%%20model",
         Sys.getenv("BIOCORE_REPORT_EMAIL", "tandukar.nirwan@gmail.com")), "Better reader (7B model): contact the author")),
       conditionalPanel("input.reader == 'gemini'", class = "opt reader-key",
         if (!nzchar(Sys.getenv("GEMINI_API_KEY"))) passwordInput("gemini_key", NULL, width = "260px",
           placeholder = "Your Gemini API key (aistudio.google.com)"),
-        span(class = "reader-note", "Your question is sent to Google; on the free tier Google may use it to improve its products."))),
+        span(class = "reader-note", "Your question is sent to Google to be read."))),
   div(class = "composer-box",
       textAreaInput("q", NULL, value = "", rows = 4, width = "100%",
                     placeholder = "Ask any research question, e.g. RNA-seq of maize roots under low and high nitrogen, 4 plants per condition"),
       div(class = "composer-send", actionButton("design", "Design it", class = "btn-primary"))),
-  div(class = "composer-hint", "Enter to design · Shift+Enter for a new line · every default Biodes fills in is listed and editable"),
-  # what published studies did for this question (literature advisor; trial on Gemini, full 72B from the author)
-  div(class = "mt-2", actionButton("ask_lit", "What did published studies do? (trial advisor)", class = "btn-outline-primary btn-sm")))
+  div(class = "composer-hint", "Enter to design · Shift+Enter for a new line · published studies first, one route per tab, then design the one you want"))
 
 ui <- page_navbar(
   title = "BioCore",
@@ -183,7 +202,7 @@ ui <- page_navbar(
   fillable = FALSE,
   header = tags$head(tags$style(HTML(css)), tags$script(HTML(js))),
   nav_panel("Design", value = "design",
-            div(class = "page-col", uiOutput("hero"), composer, uiOutput("lit_ui"), uiOutput("design_ui"))),
+            div(class = "page-col", uiOutput("hero"), composer, uiOutput("lit_ui"), uiOutput("lit_used"), uiOutput("design_ui"))),
   nav_panel("Simulate", value = "simulate", div(class = "page-col", uiOutput("sim_ui"))),
   nav_panel("Analyze", value = "analyze", div(class = "page-col", uiOutput("ana_ui"))),
   nav_panel("About", value = "about",
@@ -268,7 +287,7 @@ server <- function(input, output, session) {
     q <- trimws(input$q %||% "")
     if (!nzchar(q)) { rv$lit <- list(error = "Type a research question first."); return() }
     # no key of the user's: the Space uses its owner's shared key; when that runs out the panel asks for theirs
-    withProgress(message = "Reading what published studies did (trial advisor, about 1 to 3 minutes)...", value = 0.3, {
+    withProgress(message = "Finding what published studies did (about 30 seconds)...", value = 0.3, {
       a <- tryCatch(advisor_ask(q, lit_key()), error = function(e) e)
       rv$lit <- if (inherits(a, "error")) list(error = conditionMessage(a))
                 else if (isTRUE(a$summary$need_key)) list(need_key = TRUE, why = if (nzchar(lit_key()))
@@ -276,7 +295,6 @@ server <- function(input, output, session) {
                 else a
     })
   }
-  observeEvent(input$ask_lit, run_lit())
   observeEvent(input$ask_lit_key, run_lit())
   output$lit_ui <- renderUI(advisor_ui(rv$lit))
   # "Design Route X in Biodes": the route's design draft becomes the fixes Biodes starts from (marked as from papers)
@@ -284,11 +302,28 @@ server <- function(input, output, session) {
     ro <- rv$lit$summary$routes[[i]]
     if (is.null(ro)) return()
     rv$fix <- draft_fix(ro$draft); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL
-    rv$lit$used <- sprintf("Route %s sent to Biodes (from %s): the design below starts from these studies' values, marked \"published studies\"; edit anything.",
+    rv$lit_used <- sprintf("Designing Route %s (from %s): values from these studies are marked \"published studies\"; edit anything.",
                            LETTERS[i], ro$based_on)
     run_design(input$defaults)
+    session$sendCustomMessage("scroll_to", "design_ui")
   }))
-  observeEvent(input$design, { rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; run_design(input$defaults) })
+  observeEvent(input$design_scratch, {
+    rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL
+    rv$lit_used <- "Designing from your question alone (no published studies)."
+    run_design(input$defaults)
+    session$sendCustomMessage("scroll_to", "design_ui")
+  })
+  output$lit_used <- renderUI(if (!is.null(rv$lit_used)) div(class = "alert alert-success small", rv$lit_used))
+  observeEvent(input$design, {
+    rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; rv$lit_used <- NULL
+    rv$a <- NULL; rv$err <- NULL; rv$book <- NULL; rv$spec <- NULL; rv$sim <- NULL; rv$res <- NULL; rv$step <- 0
+    if (!nzchar(trimws(input$q %||% ""))) { rv$lit <- NULL; rv$err <- "Type a research question first."; return() }
+    run_lit()
+    # no routes to choose from (the advisor failed or found none): design from the question at once
+    if (!is.null(rv$lit$error) || !length(rv$lit$summary$routes)) {
+      if (is.null(rv$lit$need_key)) run_design(input$defaults)
+    }
+  })
   # the study kind: guessed from the reading (study type, population, mapping goal), changed by the user
   study_kind <- reactive(rv$kind %||% study_kind_guess(rv$spec %||% rv$a$spec %||% list()))
   observeEvent(input$study_kind, rv$kind <- input$study_kind, ignoreInit = TRUE)
@@ -415,7 +450,7 @@ server <- function(input, output, session) {
 
   # the name and what BioCore does, shown until the first design
   output$hero <- renderUI({
-    if (!is.null(rv$a) || !is.null(rv$err)) return(NULL)
+    if (!is.null(rv$a) || !is.null(rv$err) || !is.null(rv$lit)) return(NULL)
     div(class = "hero", h1("BioCore"),
         p("Ask any research question in plain English. Biodes designs the experiment, Simitall simulates data for it, ",
           "and Bioana analyses that data to show whether the design can find what you are looking for."))
@@ -647,8 +682,8 @@ server <- function(input, output, session) {
   })
   output$sim_params <- renderDT({ p <- sim_param_table(rv$dir); req(p)
     datatable(p, rownames = FALSE, options = list(pageLength = 25, scrollX = TRUE, dom = "ftip")) |>
-      formatStyle("status", backgroundColor = styleEqual(c("used", "available"), c("rgba(143,207,166,.14)", "transparent"))) |>
-      formatStyle("set_from", backgroundColor = styleEqual(c("default"), c("rgba(226,176,98,.14)"))) })
+      formatStyle("status", backgroundColor = styleEqual(c("used", "available"), c("rgba(43,76,126,.10)", "transparent"))) |>
+      formatStyle("set_from", backgroundColor = styleEqual(c("default"), c("rgba(138,90,0,.12)"))) })
 
   # ---- Analyze tab ----
   output$ana_ui <- renderUI({

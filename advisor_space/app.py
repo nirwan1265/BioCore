@@ -84,7 +84,9 @@ def ask(question, gemini_key):
     r = rows[0]
     summary = {"question": question, "read": r["read"], "studies": [k["card"]["pmcid"] for k in r["kept"]],
                "templates": [c["pmcid"] for c in r.get("templates", [])],
-               "routes": [route_summary(r, ro) for ro in r.get("routes", [])],
+               "routes": [dict(route_summary(r, ro), markdown=advise.route_markdown(r, ro, n)) for n, ro in enumerate(r.get("routes", []))],
+               # what the question was read as (and any widening): everything before the studies
+               "overview": body.split("### What published studies did")[0].split("### For your case")[0].strip(),
                "values": r.get("values", []), "model": be.usage(), "advisor": advise.VERSION, "data": MAN.get("advisor_version")}
     return NOTICE + "\n" + body, summary
 

@@ -147,7 +147,7 @@ sim_plot <- function(d) {
   if (!is.null(x$counts)) {
     l <- log2(as.matrix(x$counts) + 1)
     df <- data.frame(sample = rep(colnames(l), each = nrow(l)), value = as.vector(l))
-    return(ggplot2::ggplot(df, ggplot2::aes(sample, value)) + ggplot2::geom_boxplot(fill = "#cfe3d8", outlier.size = 0.3) +
+    return(ggplot2::ggplot(df, ggplot2::aes(sample, value)) + ggplot2::geom_boxplot(fill = "#b9c8e0", outlier.size = 0.3) +
              ggplot2::labs(x = NULL, y = "log2(count + 1)", title = sprintf("RNA-seq counts: %d genes x %d samples", nrow(l), ncol(l))) +
              ggplot2::theme_minimal(base_size = 13) + ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, size = 7)))
   }
@@ -170,7 +170,7 @@ sim_plot <- function(d) {
              ggplot2::labs(x = few[1], y = tr$outcome, fill = if (length(few) >= 2) few[2] else NULL, title = "Simulated outcome by group") +
              ggplot2::theme_minimal(base_size = 13) + ggplot2::theme(legend.position = "bottom"))
   }
-  ggplot2::ggplot(m, ggplot2::aes(primary_outcome)) + ggplot2::geom_histogram(bins = 30, fill = "#9cc5ae", colour = "white") +
+  ggplot2::ggplot(m, ggplot2::aes(primary_outcome)) + ggplot2::geom_histogram(bins = 30, fill = "#567EBB", colour = "white") +
     ggplot2::labs(x = tr$outcome, title = "Simulated outcome") + ggplot2::theme_minimal(base_size = 13)
 }
 

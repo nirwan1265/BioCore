@@ -2854,13 +2854,13 @@
   },
   "files": {
     "R/helpers.R": {
-      "checksum": "ed8548abe09103f57e90551962366889"
+      "checksum": "b9da54e61d771bae462ce569b0a40530"
     },
     "R/teach.R": {
-      "checksum": "67d754efb29332a93f9e705ba4a58766"
+      "checksum": "abc30795b9655991f5653366425ee9c1"
     },
     "app.R": {
-      "checksum": "ebe5b46c4c9828bfc3fe61525f0eab91"
+      "checksum": "904101c58f6cdb6625196bc01a3bf58f"
     },
     "www/bio_suite.svg": {
       "checksum": "8ba1dd998789176d19908d3916950a4d"
@@ -2878,7 +2878,7 @@
       "checksum": "54c0b10ef009cd66c4d1ff1cfecb7ac3"
     },
     "R/advisor.R": {
-      "checksum": "28e11900247ad84ac4afe2d593b8d87d"
+      "checksum": "b1f9c2afa6e953e624339d90a022e6ee"
     }
   },
   "users": null

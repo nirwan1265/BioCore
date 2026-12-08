@@ -27,6 +27,7 @@ planted truth and Bioana's results in one zip.
 
 | Tool | Does | Repository |
 |---|---|---|
+| Advisor | what published studies did (study cards from about 54,000 open-access papers), routes and a design draft for Biodes | this repository: `advisor/`, `advisor_space/` |
 | Biodes | plain English → design, layout, model, analysis goal | [BioDesignGPT](https://github.com/nirwan1265/BioDesignGPT) |
 | Simitall | design → data with known effects | [simitall](https://github.com/nirwan1265/simitall) |
 | Bioana | data → analysis with published packages, scored against the truth | [Bioana](https://github.com/nirwan1265/Bioana) |

@@ -134,6 +134,13 @@ body { background: var(--bg); }
 table.dataTable { font-size: .95rem; }
 pre, .shiny-text-output { background: var(--surface); color: var(--fg); border-color: var(--line); }
 .empty-step { max-width: 820px; margin: 12vh auto; color: var(--muted); font-size: 1.15rem; }
+/* the routes again on the simulate step */
+.sim-routes { display: flex; flex-wrap: wrap; gap: .8rem; }
+.sim-route { flex: 1 1 240px; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.sim-route.here { border-color: var(--leaf); border-width: 2px; background: var(--raised); }
+.sim-route-name { font-weight: 700; }
+.sim-route-steps { font-size: .85rem; color: var(--muted); padding-left: 1.1rem; margin: .2rem 0 .5rem; }
+.badge-here { font-size: .8rem; font-weight: 700; color: var(--leaf); }
 /* literature advisor: one tab per route */
 .advisor-intro { color: var(--muted); }
 .advisor-overview { background: var(--surface); border-left: 3px solid var(--leaf); padding: .5rem .9rem; margin-bottom: .8rem; }
@@ -301,21 +308,21 @@ server <- function(input, output, session) {
   lapply(1:3, function(i) observeEvent(input[[paste0("design_route_", i)]], {
     ro <- rv$lit$summary$routes[[i]]
     if (is.null(ro)) return()
-    rv$fix <- draft_fix(ro$draft); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL
+    rv$fix <- draft_fix(ro$draft); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; rv$route_i <- i
     rv$lit_used <- sprintf("Designing Route %s (from %s): values from these studies are marked \"published studies\"; edit anything.",
                            LETTERS[i], ro$based_on)
     run_design(input$defaults)
     session$sendCustomMessage("scroll_to", "design_ui")
   }))
   observeEvent(input$design_scratch, {
-    rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL
+    rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; rv$route_i <- NULL
     rv$lit_used <- "Designing from your question alone (no published studies)."
     run_design(input$defaults)
     session$sendCustomMessage("scroll_to", "design_ui")
   })
   output$lit_used <- renderUI(if (!is.null(rv$lit_used)) div(class = "alert alert-success small", rv$lit_used))
   observeEvent(input$design, {
-    rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; rv$lit_used <- NULL
+    rv$fix <- list(); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; rv$lit_used <- NULL; rv$route_i <- NULL
     rv$a <- NULL; rv$err <- NULL; rv$book <- NULL; rv$spec <- NULL; rv$sim <- NULL; rv$res <- NULL; rv$step <- 0
     if (!nzchar(trimws(input$q %||% ""))) { rv$lit <- NULL; rv$err <- "Type a research question first."; return() }
     run_lit()
@@ -435,6 +442,16 @@ server <- function(input, output, session) {
   })
   observeEvent(input$reset_sim, { rv$simfix <- list(); run_design(TRUE); do_simulate() })
   observeEvent(input$go_sim, do_simulate())
+  switch_route <- function(i) {
+    ro <- if (is.null(i)) NULL else rv$lit$summary$routes[[i]]
+    if (!is.null(i) && is.null(ro)) return()
+    rv$fix <- if (is.null(ro)) list() else draft_fix(ro$draft)
+    rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; rv$simfix <- list(); rv$route_i <- i
+    run_design(input$defaults)
+    if (!is.null(rv$a)) do_simulate()
+  }
+  lapply(1:3, function(i) observeEvent(input[[paste0("sim_route_", i)]], switch_route(i)))
+  observeEvent(input$sim_route_scratch, switch_route(NULL))
 
   do_analyze <- function() {
     if (rv$step < 2) { showNotification("Simulate data first (step 2), or download the folder and fill it with your own data.", type = "warning"); return() }
@@ -639,6 +656,7 @@ server <- function(input, output, session) {
     outcome_written <- any(!is.na(sim_data(rv$dir)$meta$primary_outcome))
     pt <- planted_table(rv$dir)
     tagList(
+      if (!is.null(rv$lit)) sim_routes_ui(rv$lit, rv$route_i),
       div(class = "design-sentence", sim_sentence(rv$dir, rv$spec)),
       div(class = "design-model", "Bioana should find exactly what was planted; the next step checks it."),
       layout_columns(col_widths = c(5, 7), fill = FALSE,

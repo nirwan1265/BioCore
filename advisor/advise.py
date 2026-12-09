@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.7"  # v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit. v4.6: a design draft per route for Biodes (layout, replicates, units, response from checked card fields; factors and levels from the model, quoted). v4.5: v4.5: widening pass (rules.tsv topic_term) when fewer than 3 studies match the question's own words; several questions per run fixed. v4.4: v4.4: search terms are names for the topic only (a term repeating an aspect is dropped); templates ranked by the aspects (methods) alone. v4.3: v4.3: search terms for everyday words (heavy rain -> waterlogging), a candidate must hold a whole topic phrase, templates ranked by method words not the topic. v4.2: v4.2: groups and routes ordered by fit to the question (specific thing, topics covered), then size; answers that are not valid JSON retried once. v4.1: second objective when the question fits two; steps checked against the question (optional when they serve only the cited study); plan budget 2600. v4: the main topic must show in the title, topic, start or result (a quote checked there, not in
+VERSION = "paths_v4.8"  # v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -109,17 +109,30 @@ VALUE_SYSTEM = ("A researcher asks for a number. From the study paths below, lis
                 "words of the path that give it. Only values written in the paths; empty if none.")
 
 
+_CITED = {"from": {"type": "string", "pattern": "[ST][0-9]+"}, "quote": {"type": "string", "maxLength": 250}}
+# one design field read from a path's own words, checked against that path like any quote
+_FIELD = {"type": "object", "additionalProperties": False, "required": ["value", "from", "quote"],
+          "properties": {"value": {"type": "string", "maxLength": 60}, **_CITED}}
 DRAFT_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["factors"],
                 "properties": {"factors": {"type": "array", "maxItems": 3, "items": {
                     "type": "object", "additionalProperties": False, "required": ["name", "levels", "from", "quote"],
                     "properties": {"name": {"type": "string", "maxLength": 40},
                                    "levels": {"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "string", "maxLength": 40}},
-                                   "from": {"type": "string", "pattern": "[ST][0-9]+"},
-                                   "quote": {"type": "string", "maxLength": 250}}}}}}
-DRAFT_SYSTEM = ("From the study paths of one route, name the treatment factors a researcher would vary to answer the "
-                "question, each with its levels as the studies used them (e.g. nitrogen rate: 0, 150, 225, 300 kg/ha; "
-                "genotype: tolerant line, sensitive line), the path it comes from and the exact words of that path that "
-                "give the levels. Only factors and levels written in the paths; at most 3 factors; empty if none.")
+                                   **_CITED}}},
+                    "experimental_unit": _FIELD, "measurement_unit": _FIELD, "replicates": _FIELD}}
+DRAFT_SYSTEM = ("From the study paths of one route, read the design a researcher would run to answer the question.\n"
+                "factors: what they would vary, each with its levels as the studies used them (e.g. nitrogen rate: 0, "
+                "150, 225, 300 kg/ha; genotype: wild type, knockout; treatment: inoculated, mock). A comparison of a "
+                "mutant, edited or transgenic line against a wild type or untreated control is a factor; so is a "
+                "comparison of patients against healthy controls. At most 3 factors; empty if none.\n"
+                "experimental_unit: the one thing a level is applied to on its own, in the studies' own word for it "
+                "(a plot, a pot, a mouse, a cage, a dam, a patient, a well, a flask).\n"
+                "measurement_unit: what each measurement is taken from, when the studies measure something smaller "
+                "than the experimental unit (a leaf, a pup, a cell, a biopsy); leave out when it is the same thing.\n"
+                "replicates: how many experimental units each level got, as a bare number ('6' from 'six mice per "
+                "group').\n"
+                "Every one of these needs the path it comes from and that path's exact words. Read only what the "
+                "paths write; leave a field out rather than guess it.")
 NUM = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
 
 
@@ -130,6 +143,33 @@ def first_number(text):
         if n is not None and 1 < n <= 50:
             return n
     return None
+
+
+TIME_RE = re.compile(r"\b(?:(?:E|D|P|GD|PND)\s?(\d+(?:\.\d+)?)\b"
+                     r"|(\d+(?:\.\d+)?)\s*(?:-|to|and)\s*(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|days?|weeks?|months?)\b"
+                     r"|(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|days?|weeks?|months?)\b)", re.I)
+TIME_UNIT = {"h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h", "day": "day", "days": "day",
+             "week": "week", "weeks": "week", "month": "month", "months": "month"}
+
+
+def timepoints(text):
+    """The distinct times a methods sentence names, in the order written ("from D8.5 to D14.5" -> D8.5, D14.5;
+    "at 0, 24 and 48 h" -> 0 h, 24 h, 48 h). Used only when a study measured at more than one of them, which is
+    what makes time a factor of the design rather than a detail of one step."""
+    out = []
+    for m in TIME_RE.finditer(text or ""):
+        stage, lo, hi, ru, one, u = m.groups()
+        if stage is not None:
+            vals = [("D" + stage, "")]
+        elif lo is not None:
+            vals = [(lo, TIME_UNIT.get(ru.lower(), ru.lower())), (hi, TIME_UNIT.get(ru.lower(), ru.lower()))]
+        else:
+            vals = [(one, TIME_UNIT.get(u.lower(), u.lower()))]
+        for v, unit in vals:
+            lab = f"{v} {unit}".strip()
+            if lab not in out:
+                out.append(lab)
+    return out
 
 
 def majority(values):
@@ -146,8 +186,8 @@ def majority(values):
 
 def route_draft(route, by, fit=None):
     """A design draft for Biodes from one route's studies (or its templates when it has none): layout, replicates,
-    units and response from the cards' checked fields (most common value, with the studies it comes from); factors
-    and levels are added by the model (DRAFT_SCHEMA) and checked against the cited card.
+    units and response from the cards' checked fields (most common value, with the studies it comes from); factors,
+    levels and any field no card states are added by the model (DRAFT_SCHEMA) and checked against the cited card.
 
     Studies are read best-fitting first (fit: sid -> the same (specific, topics covered) key the routes are ranked
     on), so that when every study gives a different value the one from the study that best answers the question
@@ -180,7 +220,28 @@ def route_draft(route, by, fit=None):
     m = majority([(i, clean(by[i]["outcome"].get("measure", "")).strip()) for i in ids if by[i]["outcome"].get("verified")])
     if m:
         d["primary_outcome.name"], src["primary_outcome.name"] = m
-    return {"fields": d, "sources": src, "factors": []}
+    pop = [(i, ((by[i].get("techniques") or {}).get("population") or {})) for i in ids]
+    pop = [(i, x) for i, x in pop if x.get("verified") and x.get("kind") not in ("not_applicable", None)]
+    if "design.reps" not in d:
+        # no layout states the replication, so the group size the population records ("10 mice per group") is the
+        # nearest thing the papers give; first_number keeps it to a plausible replicate count.
+        m = majority([(i, first_number(x.get("size"))) for i, x in pop])
+        if m:
+            d["design.reps"], src["design.reps"] = m
+    fac = route_times(route, by, ids)
+    return {"fields": d, "sources": src, "factors": fac}
+
+
+def route_times(route, by, ids):
+    """Time as a factor, when a route's studies measured the same unit at more than one time. Taken from the steps'
+    own words and kept only with the study and sentence it came from, so it is checked like any other factor."""
+    for i in ids:
+        for st in by[i].get("steps") or []:
+            tp = timepoints(st.get("step", "") + " " + st.get("quote", ""))
+            if len(tp) >= 2:
+                return [{"name": "timepoint", "levels": tp[:8], "from": i,
+                         "quote": clean(st.get("quote") or st.get("step") or "")[:250]}]
+    return []
 
 
 def paths_link(field, kind):
@@ -190,6 +251,39 @@ def paths_link(field, kind):
         return paths.LINKS.get((field, kind), {}).get("studyforge")
     except Exception:
         return None
+
+
+# the draft fields the model may read from a path's own words, and how each is turned into a Biodes value
+READ_FIELDS = {"experimental_unit": ("experimental_unit", lambda v: " ".join(v.lower().split())),
+               "measurement_unit": ("measurement_unit", lambda v: " ".join(v.lower().split())),
+               "replicates": ("design.reps", first_number)}
+
+
+def check_design(draft, by):
+    """The design fields the model read from the steps, kept only where the cited path really writes them: the quote
+    must be in that card, and a replicate count must be a number of that quote. Laboratory studies state a layout far
+    less often than field or clinical ones, so without this a route of theirs reaches Biodes with no unit and no n,
+    and Biodes falls back to its own defaults. Returns {field: (value, [sid])}."""
+    out = {}
+    for key, (path, conv) in READ_FIELDS.items():
+        f = (draft or {}).get(key)
+        if not isinstance(f, dict):
+            continue
+        c, q = by.get(f.get("from")), f.get("quote", "")
+        if not c or not found_in(q, all_text(c)):
+            continue
+        v = conv(clean(f.get("value") or ""))
+        # a value the path does not actually write is a guess, so every word (or the number) must be in the quote
+        ql = " ".join(q.lower().split())
+        if path == "design.reps":
+            ok = v is not None and str(v) in ql
+        else:
+            ok = bool(v) and any(w in ql for w in retrieve.tokens(v))
+        if ok:
+            out[path] = (v, [f["from"]])
+    if out.get("measurement_unit", (None,))[0] == out.get("experimental_unit", (object(),))[0]:
+        out.pop("measurement_unit")
+    return out
 
 
 def check_factors(factors, by):
@@ -577,7 +671,17 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
                                    "\n\n".join(card_brief(k["sid"], k["card"]) for k in r["kept"]), VALUE_SCHEMA)))
     plans = be.run([j for _, j, _ in plan_jobs])
     for (route, by, _), t in zip(draft_jobs, be.run([j for _, _, j in draft_jobs])):
-        route["draft"]["factors"] = check_factors((answer.parse(t) or {}).get("factors"), by)
+        # the model's treatment factors first, then the time factor route_draft already read from the steps
+        times = route["draft"]["factors"]
+        parsed = answer.parse(t) or {}
+        got = check_factors(parsed.get("factors"), by)
+        names = {f["name"].strip().lower() for f in got}
+        route["draft"]["factors"] = got + [f for f in times if f["name"] not in names]
+        # the cards' own structured fields win; what the model read from the steps fills only what they left empty
+        for path, (v, sids) in check_design(parsed, by).items():
+            if path not in route["draft"]["fields"]:
+                route["draft"]["fields"][path] = v
+                route["draft"]["sources"][path] = sids
     step_jobs = []
     for (route, _, by), t in zip(plan_jobs, plans):
         route["plan"] = answer.parse(t) or {"steps": [], "decide": []}
@@ -733,7 +837,10 @@ class Fake:
                                        "topic_quote": "nitrogen", "answers_specific": True}))
             elif sc is DRAFT_SCHEMA:
                 out.append(json.dumps({"factors": [{"name": "nitrogen rate", "levels": ["0", "150", "999"], "from": "S1", "quote": "yield"},
-                                                   {"name": "made up", "levels": ["a", "b"], "from": "S9", "quote": "x"}]}))
+                                                   {"name": "made up", "levels": ["a", "b"], "from": "S9", "quote": "x"}],
+                                       "experimental_unit": {"value": "plot", "from": "S1", "quote": "plot"},
+                                       "measurement_unit": {"value": "ear", "from": "S1", "quote": "invented ear"},
+                                       "replicates": {"value": "4", "from": "S1", "quote": "yield"}}))
             elif sc is VALUE_SCHEMA:
                 out.append(json.dumps({"values": [{"path": "S1", "value": "yield", "quote": "yield"},
                                                   {"path": "S1", "value": "999 kg", "quote": "999 kg/ha invented"}]}))

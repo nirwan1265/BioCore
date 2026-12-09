@@ -4,7 +4,7 @@ import json, os, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT); sys.path.insert(0, HERE)
-import paths  # noqa: E402
+import advise, paths  # noqa: E402
 from test_advisor import TEXTS  # noqa: E402
 
 
@@ -150,3 +150,58 @@ class Draft(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLabDraft(unittest.TestCase):
+    """A laboratory study states no layout, so the draft has to read the design from what the card does record."""
+
+    CARD = {"pmcid": "PMC1", "title": "t", "objective": "test_treatment", "approach": "mutant_or_transgenic",
+            "topic": "x", "setting": "laboratory",
+            "start": {"what": "WT and mutant mice", "quote": "q", "verified": True},
+            "steps": [{"step": "Examine implantation sites from D8.5 to D14.5",
+                       "quote": "implantation sites were examined from D8.5 to D14.5"}],
+            "techniques": {"population": {"kind": "inbred_strains", "name": "C57BL/6J mice",
+                                          "size": "8 mice per group", "verified": True}},
+            "outcome": {"measure": "placental EV markers", "direction": "increased", "verified": True}}
+
+    def test_times(self):
+        self.assertEqual(advise.timepoints("sites from D8.5 to D14.5"), ["D8.5", "D14.5"])
+        self.assertEqual(advise.timepoints("sampled at 24 and 48 h"), ["24 h", "48 h"])
+        self.assertEqual(advise.timepoints("grown for 21 days"), ["21 day"])   # one time is not a factor
+
+    def test_draft_without_a_layout(self):
+        d = advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": self.CARD})
+        self.assertEqual(d["fields"]["experimental_unit"], "c57bl/6j mice")   # from the population
+        self.assertEqual(d["fields"]["design.reps"], 8)                        # from its size
+        self.assertEqual(d["fields"]["primary_outcome.name"], "placental EV markers")
+        self.assertEqual([f["name"] for f in d["factors"]], ["timepoint"])
+        self.assertEqual(d["factors"][0]["levels"], ["D8.5", "D14.5"])
+
+    def test_design_read_from_the_steps_is_kept_only_when_the_path_writes_it(self):
+        by = {"S1": self.CARD}
+        d = advise.check_design({
+            "experimental_unit": {"value": "mouse", "from": "S1", "quote": "implantation sites were examined"},
+            "replicates": {"value": "8", "from": "S1", "quote": "implantation sites were examined"},
+        }, by)
+        self.assertEqual(d, {})          # neither word nor number is in the quote: both are guesses
+
+        c = dict(self.CARD, steps=self.CARD["steps"] + [{"step": "Allocate mice", "quote": "8 mice per group were used"}])
+        d = advise.check_design({
+            "experimental_unit": {"value": "implantation sites", "from": "S1",
+                                  "quote": "implantation sites were examined from D8.5 to D14.5"},
+            "replicates": {"value": "8 per group", "from": "S1", "quote": "8 mice per group were used"},
+            "measurement_unit": {"value": "x", "from": "S9", "quote": "no such card"},
+        }, {"S1": c})
+        self.assertEqual(d["experimental_unit"], ("implantation sites", ["S1"]))
+        self.assertEqual(d["design.reps"], (8, ["S1"]))
+        self.assertNotIn("measurement_unit", d)   # the cited path does not exist
+
+    def test_a_measured_unit_equal_to_the_experimental_unit_is_dropped(self):
+        q = "implantation sites were examined from D8.5 to D14.5"
+        d = advise.check_design({"experimental_unit": {"value": "sites", "from": "S1", "quote": q},
+                                 "measurement_unit": {"value": "sites", "from": "S1", "quote": q}}, {"S1": self.CARD})
+        self.assertEqual(list(d), ["experimental_unit"])
+
+    def test_one_timepoint_is_not_a_factor(self):
+        c = dict(self.CARD, steps=[{"step": "Collect at D10.5", "quote": "collected at D10.5"}])
+        self.assertEqual(advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": c})["factors"], [])

@@ -75,6 +75,34 @@ advisor_ui <- function(st) {
       do.call(navset_card_tab, c(list(id = "route_tabs"), tabs)))
 }
 
+# the routes again on the simulate step, so the data is simulated for a route the papers describe rather than for
+# whatever was designed last: which one is running now, and one button per alternative
+sim_routes_ui <- function(st, current) {
+  routes <- st$summary$routes %||% list()
+  if (!length(routes)) return(NULL)
+  one <- function(i) {
+    ro <- routes[[i]]
+    here <- identical(current, i)
+    div(class = if (here) "sim-route here" else "sim-route",
+        div(class = "sim-route-name", sprintf("Route %s: %s", LETTERS[i], gsub("_", " ", ro$approach))),
+        div(class = "small text-muted mb-2", sprintf("from %s", ro$based_on %||% "the studies")),
+        if (length(ro$steps)) tags$ol(class = "sim-route-steps",
+                                      lapply(utils::head(ro$steps, 6),
+                                             function(s) tags$li(if (is.character(s)) s else s$step %||% ""))),
+        if (here) span(class = "badge-here", "simulating this one")
+        else actionButton(paste0("sim_route_", i), "Simulate this route instead", class = "btn-outline-primary btn-sm"))
+  }
+  div(class = "card p-3 mb-3",
+      div(class = "mb-2", strong("Which published route is this?"),
+          span(class = "small text-muted", " Simitall fills the chosen route's design with data; switching redesigns and simulates again.")),
+      div(class = "sim-routes", lapply(seq_along(routes), one),
+          div(class = if (is.null(current)) "sim-route here" else "sim-route",
+              div(class = "sim-route-name", "From your question alone"),
+              div(class = "small text-muted mb-2", "no published studies"),
+              if (is.null(current)) span(class = "badge-here", "simulating this one")
+              else actionButton("sim_route_scratch", "Simulate this instead", class = "btn-outline-primary btn-sm"))))
+}
+
 # the fix Biodes starts from for one route: values from the papers, marked as such (attr "papers": path -> studies)
 draft_fix <- function(dr) {
   f <- dr$fields %||% list()
@@ -83,7 +111,7 @@ draft_fix <- function(dr) {
   if (length(dr$factors)) fix$factors <- lapply(dr$factors, function(x) list(name = x$name, levels = as.list(unlist(x$levels)),
                                                                           n_levels = length(unlist(x$levels))))
   papers <- dr$sources %||% list()
-  if (length(dr$factors)) papers$factors <- paste(vapply(dr$factors, function(x) x$source, ""), collapse = "; ")
+  if (length(dr$factors)) papers$factors <- paste(vapply(dr$factors, function(x) x$from %||% "", ""), collapse = "; ")
   attr(fix, "papers") <- papers
   fix
 }

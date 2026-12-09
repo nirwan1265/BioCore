@@ -168,6 +168,12 @@ class TestLabDraft(unittest.TestCase):
         self.assertEqual(advise.timepoints("sites from D8.5 to D14.5"), ["D8.5", "D14.5"])
         self.assertEqual(advise.timepoints("sampled at 24 and 48 h"), ["24 h", "48 h"])
         self.assertEqual(advise.timepoints("grown for 21 days"), ["21 day"])   # one time is not a factor
+        # a list carries its unit once at the end, and every time in it counts, not only the last pair
+        self.assertEqual(advise.timepoints("sampled at 0, 24 and 48 h"), ["0 h", "24 h", "48 h"])
+        self.assertEqual(advise.timepoints("scored at 30, 60, 90 and 120 days after sowing"),
+                         ["30 day", "60 day", "90 day", "120 day"])
+        self.assertEqual(advise.timepoints("RNA-seq at 2, 6 and 12 weeks of drought"), ["2 week", "6 week", "12 week"])
+        self.assertEqual(advise.timepoints("no times here"), [])
 
     def test_draft_without_a_layout(self):
         d = advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": self.CARD})

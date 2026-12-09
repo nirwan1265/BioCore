@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.9"  # v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.10"  # v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -145,9 +145,13 @@ def first_number(text):
     return None
 
 
+_TU = r"h|hr|hrs|hours?|days?|weeks?|months?"
+# a staged age (D8.5, E14, PND21), then a list or range that carries its unit once at the end ("0, 24 and 48 h",
+# "7 and 14 days", "2 to 6 weeks"), then a single time. Nothing here is particular to a topic: the same pattern
+# reads a mouse gestation day, an RNA-seq time course and a drought trial.
 TIME_RE = re.compile(r"\b(?:(?:E|D|P|GD|PND)\s?(\d+(?:\.\d+)?)\b"
-                     r"|(\d+(?:\.\d+)?)\s*(?:-|to|and)\s*(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|days?|weeks?|months?)\b"
-                     r"|(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|days?|weeks?|months?)\b)", re.I)
+                     r"|(\d+(?:\.\d+)?(?:\s*(?:,|and|or|to|-|\u2013)\s*\d+(?:\.\d+)?)+)\s*(" + _TU + r")\b"
+                     r"|(\d+(?:\.\d+)?)\s*(" + _TU + r")\b)", re.I)
 TIME_UNIT = {"h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h", "day": "day", "days": "day",
              "week": "week", "weeks": "week", "month": "month", "months": "month"}
 
@@ -158,11 +162,12 @@ def timepoints(text):
     what makes time a factor of the design rather than a detail of one step."""
     out = []
     for m in TIME_RE.finditer(text or ""):
-        stage, lo, hi, ru, one, u = m.groups()
+        stage, lst, lu, one, u = m.groups()
         if stage is not None:
             vals = [("D" + stage, "")]
-        elif lo is not None:
-            vals = [(lo, TIME_UNIT.get(ru.lower(), ru.lower())), (hi, TIME_UNIT.get(ru.lower(), ru.lower()))]
+        elif lst is not None:
+            unit = TIME_UNIT.get(lu.lower(), lu.lower())
+            vals = [(n, unit) for n in re.findall(r"\d+(?:\.\d+)?", lst)]
         else:
             vals = [(one, TIME_UNIT.get(u.lower(), u.lower()))]
         for v, unit in vals:

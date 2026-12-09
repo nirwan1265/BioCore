@@ -72,6 +72,11 @@ advisor_ui <- function(st) {
   div(class = "advisor-answer mb-3", intro,
       if (nzchar(st$summary$overview %||% "")) div(class = "advisor-overview", shiny::markdown(sub("^##\\s*Q\\d+\\.\\s*", "## ", st$summary$overview))),
       if (!length(routes)) div(class = "alert alert-warning", "No route could be built from the studies; see the full report, or start from scratch."),
+      # whether the routes are stages of one study or alternatives to pick between: it decides whether designing
+      # more than one of them now makes any sense, so it sits above the tabs rather than inside one
+      if (nzchar(st$summary$programme_markdown %||% ""))
+        div(class = if (length(st$summary$programme %||% list())) "route-programme stages" else "route-programme alts",
+            shiny::markdown(st$summary$programme_markdown)),
       do.call(navset_card_tab, c(list(id = "route_tabs"), tabs)))
 }
 

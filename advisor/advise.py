@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.16"  # v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.17"  # v4.17: routes are judged stages of one study (one route's readout is the next one's material, shown in order with the gate each stage has to clear) or alternatives to pick between, so nothing invites running competing designs in parallel on one budget. v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -99,6 +99,16 @@ STEP_SYSTEM = ("in_path: does the study path below contain this plan step (the s
                "time, number, layout or measurement), rather than only naming a stage such as 'experimental design'? "
                "serves_question: is the step needed for the researcher's question, rather than only for the cited "
                "study's own aim (e.g. a measurement of something the question does not ask about)?")
+RELATION_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["feeds", "why", "gate"],
+                   "properties": {"feeds": {"type": "boolean"}, "why": {"type": "string", "maxLength": 200},
+                                  "gate": {"type": "string", "maxLength": 200}}}
+RELATION_SYSTEM = ("Two routes proposed for the same research question, each given as what it varies, what it is run "
+                   "on, how it is measured and what it reads out. feeds: does the FIRST route's readout become the "
+                   "material the SECOND is run on, or the thing the SECOND varies, so that the second can only be run "
+                   "after the first? Answer false when both read out the same kind of thing by different means: those "
+                   "are alternatives the researcher picks between, not stages. why: one sentence naming which readout "
+                   "becomes which input. gate: one sentence saying what the first route must produce for the second to "
+                   "be worth running at all.")
 VALUE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["values"],
                 "properties": {"values": {"type": "array", "maxItems": 10, "items": {
                     "type": "object", "additionalProperties": False, "required": ["path", "value", "quote"],
@@ -781,6 +791,24 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
     for (st, s, _), t in zip(again, be.run([j for _, _, j in again])):
         if not st["from"] and (answer.parse(t) or {}).get("in_path"):
             st["from"] = [s]          # the first path of the route that really has it
+    # routes are either stages of one study (one route's readout is the next one's material) or alternatives the
+    # researcher picks between. Offering to combine alternatives would propose a study nobody should run, and one
+    # budget split across them underpowers every one, so the relation is judged before anything is offered.
+    rel_jobs = []
+    for r in rows:
+        ros = [(i, ro) for i, ro in enumerate(r.get("routes") or []) if ro.get("shape")]
+        for i, a in ros:
+            for k, b in ros:
+                if i != k:
+                    rel_jobs.append((r, i, k, (RELATION_SYSTEM, f"Question: {r['question']}\n\nFirst route "
+                                               f"({a['approach'].replace('_', ' ')}):\n{shape_brief(a)}\n\nSecond route "
+                                               f"({b['approach'].replace('_', ' ')}):\n{shape_brief(b)}", RELATION_SCHEMA)))
+    for (r, i, k, _), t in zip(rel_jobs, be.run([j for _, _, _, j in rel_jobs])):
+        v = answer.parse(t) or {}
+        if v.get("feeds"):
+            r.setdefault("feeds", []).append({"from": i, "to": k, "why": clean(v.get("why")), "gate": clean(v.get("gate"))})
+    for r in rows:
+        r["programme"] = route_programme(r)
     for (r, _), t in zip(value_jobs, be.run([j for _, j in value_jobs])):
         by = {k["sid"]: k["card"] for k in r["kept"]}
         vals = (answer.parse(t) or {}).get("values") or []
@@ -824,6 +852,7 @@ def report_text(rows, meta):
             L += template_lines(r)
             if r.get("routes"):
                 L += ["", "### For your case (from method templates and BioCore's suggestions)", ""]
+                L += programme_lines(r)
                 L += route_lines(r)
             L += [""]
             continue
@@ -847,6 +876,7 @@ def report_text(rows, meta):
             L += [f"- **{v['value']}** ({v['path']}, {ids[v['path']]}) — \"{v['quote']}\"" for v in r["values"]]
         L += template_lines(r)
         L += ["", "### For your case", ""]
+        L += programme_lines(r)
         L += route_lines(r)
         decide = list(dict.fromkeys(d for ro in r.get("routes", []) for d in ro["plan"].get("decide", [])))[:8]
         L += ["", "### What you must decide", ""] + [f"- {d}" for d in decide] + [""]
@@ -929,6 +959,54 @@ def route_shape(route, by, draft=None):
     return out
 
 
+def shape_brief(ro):
+    """A route's four lines as plain text, for the judge that decides whether two routes are stages or alternatives."""
+    return "\n".join(f"{x['label']}: " + "; ".join(x["values"]) for x in ro.get("shape") or []) or "(nothing recorded)"
+
+
+def route_programme(r):
+    """Routes ordered as stages of one study, when one route's readout is the next one's material. Empty when they
+    are alternatives: the researcher then picks one, and one budget spread over all of them underpowers each. A
+    pair judged to feed both ways contradicts itself and is dropped; a cycle is not a programme."""
+    edges = {(e["from"], e["to"]): e for e in r.get("feeds") or []}
+    edges = {k: v for k, v in edges.items() if (k[1], k[0]) not in edges}
+    left = sorted({i for k in edges for i in k})
+    if len(left) < 2:
+        return []
+    order = []
+    while left:
+        free = [i for i in left if not any(a in left for a, b in edges if b == i)]
+        if not free:
+            return []
+        order += free
+        left = [i for i in left if i not in free]
+    into = lambda i: next((edges[k] for k in edges if k[1] == i), {})
+    return [{"route": i, "approach": r["routes"][i]["approach"],
+             "why": into(i).get("why", ""), "gate": into(i).get("gate", "")} for i in order]
+
+
+def programme_lines(r):
+    """The routes as one ordered study when they chain, or a line saying they are alternatives when they do not."""
+    p = r.get("programme") or []
+    if len(r.get("routes") or []) < 2:
+        return []
+    if not p:
+        return ["*No route's readout feeds another's material, so these are alternatives rather than stages: pick "
+                "one. Splitting one budget across them divides the replicates and leaves every one of them weaker "
+                "than the same budget spent on a single route.*", ""]
+    L = ["#### These routes are stages of one study, not alternatives", "",
+         "One route's readout is the next one's material, so they run in order. Each gate is BioCore's own wording, "
+         "not a paper's: it is what the stage before has to produce for this one to be worth running.", ""]
+    for k, st in enumerate(p, 1):
+        L += [f"{k}. **Route {chr(65 + st['route'])}: {st['approach'].replace('_', ' ')}**" +
+              (f" — {st['why']}" if st.get("why") else "")]
+        if st.get("gate"):
+            L += [f"    - Run it only if: {st['gate']}"]
+    L += ["", "Design and run the first stage before designing the next: its result is what the next stage is run "
+          "on, so a design for stage 2 written now would be guessing at its own material.", ""]
+    return L
+
+
 def shape_lines(shape):
     """The four lines above a route's plan, so two routes can be told apart without reading both plans."""
     if not shape:
@@ -992,6 +1070,8 @@ class Fake:
                                        "experimental_unit": {"value": "plot", "from": "S1", "quote": "plot"},
                                        "measurement_unit": {"value": "ear", "from": "S1", "quote": "invented ear"},
                                        "replicates": {"value": "4", "from": "S1", "quote": "yield"}}))
+            elif sc is RELATION_SCHEMA:
+                out.append(json.dumps({"feeds": False, "why": "", "gate": ""}))
             elif sc is VALUE_SCHEMA:
                 out.append(json.dumps({"values": [{"path": "S1", "value": "yield", "quote": "yield"},
                                                   {"path": "S1", "value": "999 kg", "quote": "999 kg/ha invented"}]}))

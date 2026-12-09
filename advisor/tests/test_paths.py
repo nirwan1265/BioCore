@@ -183,6 +183,45 @@ class P(unittest.TestCase):
         self.assertEqual(sh["What is read out"]["values"], ["grain yield"])   # S2's measure has no checked quote
         self.assertNotIn("What is read out", {x["label"] for x in advise.route_shape({"sids": ["S2"], "tids": []}, by)})
 
+        # routes that chain become ordered stages; routes that do not stay alternatives, and a pair judged to feed
+        # both ways contradicts itself and is dropped rather than guessed at
+        r3 = {"routes": [{"approach": "association"}, {"approach": "mapping"}, {"approach": "omics"}]}
+        chain = dict(r3, feeds=[{"from": 0, "to": 1, "why": "loci become the lines", "gate": "at least one locus"}])
+        self.assertEqual([x["route"] for x in advise.route_programme(chain)], [0, 1])
+        self.assertEqual(advise.route_programme(chain)[1]["gate"], "at least one locus")
+        self.assertEqual(advise.route_programme(dict(r3, feeds=[])), [])          # alternatives: no programme
+        both = [{"from": 0, "to": 1, "why": "", "gate": ""}, {"from": 1, "to": 0, "why": "", "gate": ""}]
+        self.assertEqual(advise.route_programme(dict(r3, feeds=both)), [])        # contradicts itself
+        ring = [{"from": 0, "to": 1, "why": "", "gate": ""}, {"from": 1, "to": 2, "why": "", "gate": ""},
+                {"from": 2, "to": 0, "why": "", "gate": ""}]
+        self.assertEqual(advise.route_programme(dict(r3, feeds=ring)), [])        # a cycle is not a programme
+        # the report says which of the two it is, so no one is invited to run alternatives in parallel
+        self.assertIn("alternatives", "\n".join(advise.programme_lines(dict(r3, feeds=[], programme=[]))))
+        chain["programme"] = advise.route_programme(chain)
+        self.assertIn("stages of one study", "\n".join(advise.programme_lines(chain)))
+
+        # the relation pass end to end: two routes, judged to chain, come back as ordered stages; judged not to,
+        # they stay alternatives and the report says so
+        two_r = [dict(c, approach="omics_profiling") if k else c for k, c in enumerate(slim)]
+        alt = advise.answer_all(qs, two_r, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
+        self.assertEqual(len(alt[0]["routes"]), 2)
+        self.assertEqual(alt[0]["programme"], [])
+        self.assertIn("alternatives", "\n".join(advise.programme_lines(alt[0])))
+
+        class Feeds(advise.Fake):
+            def run(self, jobs):
+                out = super().run(jobs)
+                for i, (_, _, sc) in enumerate(jobs):
+                    if sc is advise.RELATION_SCHEMA:
+                        # only one direction, so the pair does not contradict itself
+                        out[i] = json.dumps({"feeds": "First route (treatment trial)" in jobs[i][1],
+                                             "why": "its readout is the next one's material", "gate": "a hit above threshold"})
+                return out
+        prog = advise.answer_all(qs, two_r, advise.IdfTable(os.path.join(pack, "idf.json")), Feeds())[0]
+        self.assertEqual([x["approach"] for x in prog["programme"]], ["treatment_trial", "omics_profiling"])
+        self.assertEqual(prog["programme"][1]["gate"], "a hit above threshold")
+        self.assertIn("stages of one study", "\n".join(advise.programme_lines(prog)))
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

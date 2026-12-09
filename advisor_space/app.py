@@ -90,6 +90,9 @@ def ask(question, gemini_key):
     summary = {"question": question, "read": r["read"], "studies": [k["card"]["pmcid"] for k in r["kept"]],
                "templates": [c["pmcid"] for c in r.get("templates", [])],
                "routes": [dict(route_summary(r, ro), markdown=advise.route_markdown(r, ro, n)) for n, ro in enumerate(r.get("routes", []))],
+               # the routes as stages of one study when they chain, empty when they are alternatives to pick between
+               "programme": r.get("programme") or [],
+               "programme_markdown": "\n".join(advise.programme_lines(r)),
                # what the question was read as (and any widening): everything before the studies
                "overview": body.split("### What published studies did")[0].split("### For your case")[0].strip(),
                "values": r.get("values", []), "model": be.usage(), "advisor": advise.VERSION, "data": MAN.get("advisor_version")}

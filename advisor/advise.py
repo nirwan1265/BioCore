@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.8"  # v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.9"  # v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -184,7 +184,7 @@ def majority(values):
     return v, seen[v]
 
 
-def route_draft(route, by, fit=None):
+def route_draft(route, by, fit=None, organism=None):
     """A design draft for Biodes from one route's studies (or its templates when it has none): layout, replicates,
     units and response from the cards' checked fields (most common value, with the studies it comes from); factors,
     levels and any field no card states are added by the model (DRAFT_SCHEMA) and checked against the cited card.
@@ -195,6 +195,20 @@ def route_draft(route, by, fit=None):
     ids = route["sids"] or route["tids"]
     if fit:
         ids = sorted(ids, key=lambda i: (-int(bool(fit.get(i, (False, 0))[0])), -fit.get(i, (False, 0))[1]))
+    # A study on another species can still show the method, but its unit and its group size describe that species'
+    # experiment, not this one: a cow trial must not tell a mouse question that its unit is a cow. So only studies on
+    # the question's own organism fill the draft, and a card that names no organism is no longer good enough for it.
+    # If that leaves nothing (every study is on something else), the route keeps its old behaviour rather than
+    # returning an empty draft, and the organism it came from is named in "other_organism".
+    other = None
+    want = organism_words(organism or [])
+    if want:
+        mine = [i for i in ids if want & organism_words([((by[i].get("organism") or {}).get("name"))])]
+        if mine:
+            ids = mine
+        else:
+            names = [((by[i].get("organism") or {}).get("name")) for i in ids]
+            other = next((n for n in names if n), "another organism")
     d, src = {}, {}
     lay = [(i, ((by[i].get("techniques") or {}).get("layout") or {})) for i in ids]
     lay = [(i, x) for i, x in lay if x.get("verified") and x.get("kind") not in (None, "not_stated")]
@@ -229,7 +243,7 @@ def route_draft(route, by, fit=None):
         if m:
             d["design.reps"], src["design.reps"] = m
     fac = route_times(route, by, ids)
-    return {"fields": d, "sources": src, "factors": fac}
+    return {"fields": d, "sources": src, "factors": fac, "ids": ids, "other_organism": other}
 
 
 def route_times(route, by, ids):
@@ -239,7 +253,7 @@ def route_times(route, by, ids):
         for st in by[i].get("steps") or []:
             tp = timepoints(st.get("step", "") + " " + st.get("quote", ""))
             if len(tp) >= 2:
-                return [{"name": "timepoint", "levels": tp[:8], "from": i,
+                return [{"name": "timepoint", "levels": tp[:8], "from": i, "role": "time",
                          "quote": clean(st.get("quote") or st.get("step") or "")[:250]}]
     return []
 
@@ -303,7 +317,7 @@ def check_factors(factors, by):
             if ok and x not in lv:
                 lv.append(x)
         if len(lv) >= 2 and f.get("name"):
-            out.append({"name": f["name"].strip(), "levels": lv, "from": f["from"], "quote": q})
+            out.append({"name": f["name"].strip(), "levels": lv, "from": f["from"], "role": "treatment", "quote": q})
     return out
 
 
@@ -372,18 +386,24 @@ class CardIndex:
         return [self.cards[i] for s, i in sorted(out, reverse=True)[:k]]
 
 
-def organism_cards(cards, names):
-    """Cards whose organism (v2 cards) shares a word of 4+ letters with one of the question's organism names; cards
-    without an organism field (v1, carded for one organism) are kept."""
-    want = {w for n in names for w in retrieve.TOKEN.findall(n.lower()) if len(w) >= 4}
+def organism_words(names):
+    """The words of 4+ letters that name an organism, for matching a question against a card."""
+    return {w for n in names for w in retrieve.TOKEN.findall((n or "").lower()) if len(w) >= 4}
+
+
+def organism_match(card, want):
+    """Whether a card is on one of the wanted organisms. A card that names none (v1, carded for one organism) counts
+    as a match here, so that the old cards keep answering; the draft is stricter (route_draft)."""
     if not want:
-        return cards
-    out = []
-    for c in cards:
-        org = (c.get("organism") or {}).get("name")
-        if org is None or want & {w for w in retrieve.TOKEN.findall(org.lower()) if len(w) >= 4}:
-            out.append(c)
-    return out
+        return True
+    org = (card.get("organism") or {}).get("name")
+    return org is None or bool(want & organism_words([org]))
+
+
+def organism_cards(cards, names):
+    """Cards on the question's organism; cards without an organism field are kept."""
+    want = organism_words(names)
+    return [c for c in cards if organism_match(c, want)] if want else cards
 
 
 def link(p):
@@ -664,7 +684,7 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
                                    [card_brief(t, by[t]) + "\n(method template: same objective, another topic)" for t in route["tids"]])
             plan_jobs.append((route, (PLAN_SYSTEM, f"Question: {r['question']}\nSpecific thing asked: {r['read'].get('specific', '')}\n"
                                                    f"Route: {route['approach'].replace('_', ' ')}\n\nStudy paths:\n\n{briefs}", PLAN_SCHEMA), by))
-            route["draft"] = route_draft(route, by, fit)
+            route["draft"] = route_draft(route, by, fit, r["read"].get("organism"))
             draft_jobs.append((route, by, (DRAFT_SYSTEM, f"Question: {r['question']}\n\nStudy paths:\n\n{briefs}", DRAFT_SCHEMA)))
         if r["read"].get("asks_for_value") and r["kept"]:
             value_jobs.append((r, (VALUE_SYSTEM, f"Question: {r['question']}\n\nStudy paths:\n\n" +
@@ -674,11 +694,13 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
         # the model's treatment factors first, then the time factor route_draft already read from the steps
         times = route["draft"]["factors"]
         parsed = answer.parse(t) or {}
-        got = check_factors(parsed.get("factors"), by)
+        # only the studies route_draft kept may fill the design (the question's own organism, when it names one)
+        donors = {i: by[i] for i in route["draft"].get("ids") or by}
+        got = check_factors(parsed.get("factors"), donors)
         names = {f["name"].strip().lower() for f in got}
         route["draft"]["factors"] = got + [f for f in times if f["name"] not in names]
         # the cards' own structured fields win; what the model read from the steps fills only what they left empty
-        for path, (v, sids) in check_design(parsed, by).items():
+        for path, (v, sids) in check_design(parsed, donors).items():
             if path not in route["draft"]["fields"]:
                 route["draft"]["fields"][path] = v
                 route["draft"]["sources"][path] = sids
@@ -783,8 +805,15 @@ def draft_lines(route, ids):
              "measurement_unit": "measured on", "primary_outcome.name": "response"}
     cite = lambda xs: ", ".join(f"{x} ({ids[x]})" for x in xs)
     bits = [f"{names[k]} **{v}** ({cite(src[k])})" for k, v in f.items()]
-    bits += [f"{x['name']}: **{', '.join(x['levels'])}** ({cite([x['from']])}: \"{x['quote']}\")" for x in dr.get("factors", [])]
-    return ["", "*Design draft for Biodes (from these studies):* " + "; ".join(bits)] if bits else []
+    bits += [f"{x['name']}{' (sampling times, not a treatment)' if x.get('role') == 'time' else ''}: "
+             f"**{', '.join(x['levels'])}** ({cite([x['from']])}: \"{x['quote']}\")" for x in dr.get("factors", [])]
+    if not bits:
+        return []
+    out = ["", "*Design draft for Biodes (from these studies):* " + "; ".join(bits)]
+    if dr.get("other_organism"):
+        out += ["", f"*No study on this route is on the organism you asked about: these values describe work in "
+                    f"{dr['other_organism']}, so check the unit and the numbers before using them.*"]
+    return out
 
 
 def route_lines(r):

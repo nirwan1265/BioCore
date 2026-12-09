@@ -309,8 +309,16 @@ server <- function(input, output, session) {
     ro <- rv$lit$summary$routes[[i]]
     if (is.null(ro)) return()
     rv$fix <- draft_fix(ro$draft); rv$kind <- NULL; rv$pop <- NULL; rv$pop_mating <- NULL; rv$route_i <- i
-    rv$lit_used <- sprintf("Designing Route %s (from %s): values from these studies are marked \"published studies\"; edit anything.",
-                           LETTERS[i], ro$based_on)
+    rv$lit_used <- paste0(
+      sprintf("Designing Route %s (from %s): values from these studies are marked \"published studies\"; edit anything.",
+              LETTERS[i], ro$based_on),
+      # the sampling times are not sent as a treatment, so say them here instead of losing them
+      { tp <- attr(rv$fix, "timepoints")
+        if (length(tp)) paste0(" The studies sampled at ", paste(unlist(tp[[1]]$levels), collapse = ", "),
+                               ": if the same one is measured at each time, answer yes to \"measured more than once\" below.") else "" },
+      { oo <- attr(rv$fix, "other_organism")
+        if (!is.null(oo)) paste0(" No study on this route is on the organism you asked about, so these values describe work in ",
+                                 oo, ": check the unit and the numbers.") else "" })
     run_design(input$defaults)
     session$sendCustomMessage("scroll_to", "design_ui")
   }))

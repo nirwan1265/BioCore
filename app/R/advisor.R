@@ -108,10 +108,17 @@ draft_fix <- function(dr) {
   f <- dr$fields %||% list()
   fix <- list()
   for (k in names(f)) fix[[k]] <- if (k == "design.reps") as.integer(f[[k]]) else f[[k]]
-  if (length(dr$factors)) fix$factors <- lapply(dr$factors, function(x) list(name = x$name, levels = as.list(unlist(x$levels)),
-                                                                          n_levels = length(unlist(x$levels))))
+  # only what the studies varied as a treatment goes to Biodes as a factor. The times a study sampled at are not a
+  # treatment, and sending them as one replaced the comparison Biodes had read from the question (a knockout against
+  # a control became D8.5 against D14.5), so they are carried separately and shown as sampling times instead.
+  treat <- Filter(function(x) !identical(x$role, "time"), dr$factors %||% list())
+  times <- Filter(function(x) identical(x$role, "time"), dr$factors %||% list())
+  if (length(treat)) fix$factors <- lapply(treat, function(x) list(name = x$name, levels = as.list(unlist(x$levels)),
+                                                                   n_levels = length(unlist(x$levels))))
   papers <- dr$sources %||% list()
-  if (length(dr$factors)) papers$factors <- paste(vapply(dr$factors, function(x) x$from %||% "", ""), collapse = "; ")
+  if (length(treat)) papers$factors <- paste(vapply(treat, function(x) x$source %||% x$from %||% "", ""), collapse = "; ")
   attr(fix, "papers") <- papers
+  attr(fix, "timepoints") <- times
+  attr(fix, "other_organism") <- dr$other_organism
   fix
 }

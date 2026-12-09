@@ -177,6 +177,27 @@ class TestLabDraft(unittest.TestCase):
         self.assertEqual([f["name"] for f in d["factors"]], ["timepoint"])
         self.assertEqual(d["factors"][0]["levels"], ["D8.5", "D14.5"])
 
+    def test_only_the_question_s_organism_fills_the_draft(self):
+        mouse = dict(self.CARD, organism={"name": "Mus musculus", "quote": "q", "verified": True})
+        cow = dict(self.CARD, organism={"name": "Bos taurus", "quote": "q", "verified": True},
+                   techniques={"population": {"kind": "outbred", "name": "Holstein cows", "size": "5 cows per group",
+                                              "verified": True}})
+        by = {"S1": cow, "S2": mouse}
+        d = advise.route_draft({"sids": ["S1", "S2"], "tids": []}, by, organism=["mouse", "Mus musculus"])
+        self.assertEqual(d["ids"], ["S2"])                       # the cow study shows the method, not the unit
+        self.assertEqual(d["fields"]["experimental_unit"], "c57bl/6j mice")
+        self.assertIsNone(d["other_organism"])
+
+    def test_a_route_with_no_study_on_the_organism_keeps_its_draft_and_says_so(self):
+        cow = dict(self.CARD, organism={"name": "Bos taurus", "quote": "q", "verified": True})
+        d = advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": cow}, organism=["mouse"])
+        self.assertEqual(d["ids"], ["S1"])
+        self.assertEqual(d["other_organism"], "Bos taurus")
+
+    def test_a_sampling_time_is_not_a_treatment_factor(self):
+        d = advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": self.CARD})
+        self.assertEqual([(f["name"], f["role"]) for f in d["factors"]], [("timepoint", "time")])
+
     def test_design_read_from_the_steps_is_kept_only_when_the_path_writes_it(self):
         by = {"S1": self.CARD}
         d = advise.check_design({

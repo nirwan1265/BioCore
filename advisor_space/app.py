@@ -57,7 +57,10 @@ def route_summary(r, ro):
     return {"approach": ro["approach"], "based_on": cite(ro["sids"] or ro["tids"]), "templates_only": not ro["sids"],
             "steps": [s["step"] for s in ro["plan"]["steps"]],
             "draft": {"fields": dr.get("fields", {}), "sources": {k: cite(v) for k, v in dr.get("sources", {}).items()},
-                      "factors": [{"name": f["name"], "levels": f["levels"], "source": cite([f["from"]]), "quote": f["quote"]}
+                      "other_organism": dr.get("other_organism"),
+                      # role says what the factor is: a treatment to compare, or the times the study sampled at
+                      "factors": [{"name": f["name"], "levels": f["levels"], "role": f.get("role", "treatment"),
+                                   "source": cite([f["from"]]), "quote": f["quote"]}
                                   for f in dr.get("factors", [])]}}
 
 

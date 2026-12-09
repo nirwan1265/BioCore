@@ -86,7 +86,13 @@ sim_routes_ui <- function(st, current) {
     div(class = if (here) "sim-route here" else "sim-route",
         div(class = "sim-route-name", sprintf("Route %s: %s", LETTERS[i], gsub("_", " ", ro$approach))),
         div(class = "small text-muted mb-2", sprintf("from %s", ro$based_on %||% "the studies")),
-        if (length(ro$steps)) tags$ol(class = "sim-route-steps",
+        # the four lines say what separates this route from the others far faster than its plan does; the steps are
+        # the fallback for a route whose studies record none of the four
+        if (length(ro$shape)) tags$dl(class = "sim-route-shape",
+                                      lapply(ro$shape, function(x) tagList(
+                                        tags$dt(x$label %||% ""),
+                                        tags$dd(paste(unlist(x$values %||% list()), collapse = "; ")))))
+        else if (length(ro$steps)) tags$ol(class = "sim-route-steps",
                                       lapply(utils::head(ro$steps, 6),
                                              function(s) tags$li(if (is.character(s)) s else s$step %||% ""))),
         if (here) span(class = "badge-here", "simulating this one")

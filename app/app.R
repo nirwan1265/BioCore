@@ -140,6 +140,9 @@ pre, .shiny-text-output { background: var(--surface); color: var(--fg); border-c
 .sim-route.here { border-color: var(--leaf); border-width: 2px; background: var(--raised); }
 .sim-route-name { font-weight: 700; }
 .sim-route-steps { font-size: .85rem; color: var(--muted); padding-left: 1.1rem; margin: .2rem 0 .5rem; }
+.sim-route-shape { font-size: .85rem; margin: .2rem 0 .5rem; }
+.sim-route-shape dt { color: var(--muted); font-weight: 400; }
+.sim-route-shape dd { color: var(--fg); margin: 0 0 .3rem; }
 .badge-here { font-size: .8rem; font-weight: 700; color: var(--leaf); }
 /* literature advisor: one tab per route */
 .advisor-intro { color: var(--muted); }

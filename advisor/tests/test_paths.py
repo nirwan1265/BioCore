@@ -164,6 +164,25 @@ class P(unittest.TestCase):
         self.assertEqual(got.get("add a drought factor"), [])          # no path has it: still BioCore's suggestion
         self.assertNotIn("S9", [s for st in steps for s in st["from"]])
 
+        # the four lines of a route are read off its own cards, one contrast per study, and a line no card
+        # supports is left out rather than filled in
+        by = {"S1": {"outcome": {"measure": "grain yield", "verified": True},
+                     "techniques": {"groups": {"compared": ["drought", "control"], "unit": "plot", "verified": True},
+                                    "population": {"kind": "diversity_panel", "name": "282 panel", "verified": True},
+                                    "assays": [{"name": "RNA-seq"}]}},
+              "S2": {"outcome": {"measure": "made up", "verified": False},
+                     "techniques": {"groups": {"compared": ["WT", "mutant"], "unit": "pot", "verified": True},
+                                    "population": {"kind": "not_applicable", "verified": True}, "assays": []}},
+              "S3": {"outcome": {}, "techniques": {"groups": {"compared": ["one side only"], "verified": True}}}}
+        sh = {x["label"]: x for x in advise.route_shape({"sids": ["S1", "S2", "S3"], "tids": []}, by)}
+        self.assertEqual(sh["What is varied"]["values"], ["drought vs control", "WT vs mutant"])
+        self.assertEqual(sh["What is varied"]["from"], ["S1", "S2"])      # S3 has no contrast, only one side
+        self.assertIn("282 panel", sh["What it is run on"]["values"])
+        self.assertNotIn("not_applicable", sh["What it is run on"]["values"])
+        self.assertEqual(sh["How it is measured"]["values"], ["RNA-seq"])
+        self.assertEqual(sh["What is read out"]["values"], ["grain yield"])   # S2's measure has no checked quote
+        self.assertNotIn("What is read out", {x["label"] for x in advise.route_shape({"sids": ["S2"], "tids": []}, by)})
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

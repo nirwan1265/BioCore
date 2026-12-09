@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.15"  # v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.16"  # v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -722,6 +722,7 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
             plan_jobs.append((route, (PLAN_SYSTEM, f"Question: {r['question']}\nSpecific thing asked: {r['read'].get('specific', '')}\n"
                                                    f"Route: {route['approach'].replace('_', ' ')}\n\nStudy paths:\n\n{briefs}", PLAN_SCHEMA), by))
             route["draft"] = route_draft(route, by, fit, r["read"].get("organism"))
+            route["shape"] = route_shape(route, by, route["draft"])
             draft_jobs.append((route, by, (DRAFT_SYSTEM, f"Question: {r['question']}\n\nStudy paths:\n\n{briefs}", DRAFT_SCHEMA)))
         if r["read"].get("asks_for_value") and r["kept"]:
             value_jobs.append((r, (VALUE_SYSTEM, f"Question: {r['question']}\n\nStudy paths:\n\n" +
@@ -883,6 +884,59 @@ def draft_lines(route, ids):
     return out
 
 
+def route_shape(route, by, draft=None):
+    """The four things a design has to settle, each read off this route's own cards: what is varied (the groups a
+    study set against each other, else the draft's treatment factors), what it is run on (the population, else the
+    unit a group was counted in), how it is measured (the assays) and what is read out (the outcome measured).
+    Every value is a card's own words. A line with no card behind it is left out, never filled with a default, so
+    two routes that really do differ read differently and a route with a gap says so by its silence."""
+    ids = [s for s in route["sids"] + route["tids"] if s in by]
+    tech = {i: (by[i].get("techniques") or {}) for i in ids}
+    grp = {i: (tech[i].get("groups") or {}) for i in ids}
+    pop = {i: (tech[i].get("population") or {}) for i in ids}
+    # one entry per study, not one per group name: two studies on a route often compare different things, and a
+    # merged list of their group names would read as a single contrast no study ran
+    varied = []
+    for i in ids:
+        lv = [clean(v) for v in dict.fromkeys(grp[i].get("compared") or []) if clean(v)] if grp[i].get("verified") else []
+        if len(lv) >= 2:
+            varied.append((i, " vs ".join(lv[:6])))
+    if not varied:
+        # field and breeding work records its contrast as a layout, not as groups; the draft has already read that
+        varied = [(f.get("from"), f"{f['name']}: " + ", ".join(f.get("levels") or []))
+                  for f in ((draft or {}).get("factors") or []) if f.get("role") != "time"]
+    on = [(i, pop[i].get("name") or pop[i].get("kind")) for i in ids
+          if pop[i].get("verified") and pop[i].get("kind") not in ("not_applicable", None)]
+    on += [(i, grp[i].get("unit")) for i in ids if grp[i].get("verified")]
+    how = [(i, a.get("name")) for i in ids for a in (tech[i].get("assays") or [])]
+    read = [(i, (by[i].get("outcome") or {}).get("measure")) for i in ids if (by[i].get("outcome") or {}).get("verified")]
+    out = []
+    for label, pairs in (("What is varied", varied), ("What it is run on", on),
+                         ("How it is measured", how), ("What is read out", read)):
+        seen, vals, src = set(), [], []
+        for i, v in pairs:
+            v = clean(v or "").strip()
+            if not v or v.lower() in seen or v.lower() in ("not_stated", "not_applicable", "none", "other"):
+                continue
+            seen.add(v.lower())
+            vals.append(v)
+            if i and i not in src:
+                src.append(i)
+            if len(vals) >= 8:
+                break
+        if vals:
+            out.append({"label": label, "values": vals, "from": src})
+    return out
+
+
+def shape_lines(shape):
+    """The four lines above a route's plan, so two routes can be told apart without reading both plans."""
+    if not shape:
+        return []
+    return ["*What this route comes down to, in the studies' own words:*", ""] +            [f"- **{s['label']}:** " + "; ".join(s["values"]) +
+            (f" *({', '.join(s['from'])})*" if s["from"] else "") for s in shape] + [""]
+
+
 def route_lines(r):
     """One short plan per route (approach), each step with the paths it comes from."""
     ids = {**{k["sid"]: k["card"]["pmcid"] for k in r["kept"]}, **{t: c["pmcid"] for t, c in r.get("template_ids", {}).items()}}
@@ -890,6 +944,7 @@ def route_lines(r):
     for n, route in enumerate(r.get("routes", [])):
         based = ", ".join(route["sids"]) or "method templates " + ", ".join(route["tids"])
         L += [f"**Route {chr(65 + n)}: {route['approach'].replace('_', ' ')}** (based on {based})", ""]
+        L += shape_lines(route.get("shape") or [])
         for k, st in enumerate(route["plan"]["steps"], 1):
             src = ", ".join(f"{s} ({ids[s]}{', method template' if s.startswith('T') else ''})" for s in st["from"]) or "BioCore's suggestion"
             L += [f"{k}. {st['step']} *({src})*" + ("" if st.get("serves", True) else " — *optional: serves the cited study's own aim more than your question*")]

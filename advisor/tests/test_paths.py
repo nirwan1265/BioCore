@@ -200,6 +200,22 @@ class TestLabDraft(unittest.TestCase):
         self.assertEqual(d["ids"], ["S1"])
         self.assertEqual(d["other_organism"], "Bos taurus")
 
+    def test_the_draft_names_what_no_study_states(self):
+        r = {"draft": {"fields": {"primary_outcome.name": "EVs"}, "sources": {"primary_outcome.name": ["S1"]},
+                       "factors": [{"name": "timepoint", "levels": ["D8.5", "D14.5"], "role": "time",
+                                    "from": "S1", "quote": "q"}]}}
+        txt = "\n".join(advise.draft_lines(r, {"S1": "PMC1"}))
+        for want in ("what each treatment is applied to", "how many per group", "the layout",
+                     "what was varied between groups"):
+            self.assertIn(want, txt)
+
+    def test_a_full_draft_says_nothing_is_missing(self):
+        f = {"primary_outcome.name": "yield", "experimental_unit": "plot", "design.reps": 4, "design.chosen": "rcbd"}
+        r = {"draft": {"fields": f, "sources": {k: ["S1"] for k in f},
+                       "factors": [{"name": "nitrogen", "levels": ["0", "150"], "role": "treatment",
+                                    "from": "S1", "quote": "q"}]}}
+        self.assertNotIn("Not stated", "\n".join(advise.draft_lines(r, {"S1": "PMC1"})))
+
     def test_a_sampling_time_is_not_a_treatment_factor(self):
         d = advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": self.CARD})
         self.assertEqual([(f["name"], f["role"]) for f in d["factors"]], [("timepoint", "time")])

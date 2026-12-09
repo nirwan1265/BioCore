@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.10"  # v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.11"  # v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -812,9 +812,21 @@ def draft_lines(route, ids):
     bits = [f"{names[k]} **{v}** ({cite(src[k])})" for k, v in f.items()]
     bits += [f"{x['name']}{' (sampling times, not a treatment)' if x.get('role') == 'time' else ''}: "
              f"**{', '.join(x['levels'])}** ({cite([x['from']])}: \"{x['quote']}\")" for x in dr.get("factors", [])]
+    # what no study on this route states: Biodes falls back to its own defaults for each of these, so two routes whose
+    # papers are both silent end up with the same design. Saying which field is missing is what tells the reader (and
+    # the next question) whether the route really described an experiment or only a result.
+    missing = [label for key, label in (("experimental_unit", "what each treatment is applied to"),
+                                        ("design.reps", "how many per group"), ("design.chosen", "the layout"))
+               if key not in f]
+    if not any(x.get("role") != "time" for x in dr.get("factors", [])):
+        missing.append("what was varied between groups")
     if not bits:
-        return []
+        return ["", "*No study on this route states a design Biodes can start from (" + ", ".join(missing) +
+                "): the design below is Biodes' own defaults.*"] if missing else []
     out = ["", "*Design draft for Biodes (from these studies):* " + "; ".join(bits)]
+    if missing:
+        out += ["", "*Not stated by any study on this route: " + ", ".join(missing) +
+                " — Biodes uses its defaults for these, so check them.*"]
     if dr.get("other_organism"):
         out += ["", f"*No study on this route is on the organism you asked about: these values describe work in "
                     f"{dr['other_organism']}, so check the unit and the numbers before using them.*"]

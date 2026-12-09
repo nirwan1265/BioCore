@@ -145,6 +145,25 @@ class P(unittest.TestCase):
         self.assertFalse(m[0]["open_objective"])
         self.assertEqual(m[0]["kept"], [])
 
+        # a real step the model attributed to a path that is not in the route is re-attributed to one that has it,
+        # instead of being demoted to BioCore's own suggestion
+        class WrongCite(advise.Fake):
+            def run(self, jobs):
+                out = super().run(jobs)
+                for i, (_, _, sc) in enumerate(jobs):
+                    if sc is advise.PLAN_SCHEMA:
+                        d = json.loads(out[i])
+                        for st in d["steps"]:
+                            st["from"] = ["S9"]          # a path this route does not have
+                        out[i] = json.dumps(d)
+                return out
+        wc = advise.answer_all(qs, slim, advise.IdfTable(os.path.join(pack, "idf.json")), WrongCite())
+        steps = wc[0]["routes"][0]["plan"]["steps"]
+        got = {st["step"]: st["from"] for st in steps}
+        self.assertEqual(got.get("grow B73 at two N rates"), ["S1"])   # re-attributed to the path that has it
+        self.assertEqual(got.get("add a drought factor"), [])          # no path has it: still BioCore's suggestion
+        self.assertNotIn("S9", [s for st in steps for s in st["from"]])
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

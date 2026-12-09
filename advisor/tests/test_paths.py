@@ -149,10 +149,14 @@ class P(unittest.TestCase):
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)
         # widening: with fewer than n_widen studies kept, the topic's rules.tsv terms are searched
-        advise._TOPIC_TERMS = [({"nitrogen"}, ["nitrate supply"])]
+        # only a term this organism's own papers actually use is named: the rules are written for every organism,
+        # so a plant question otherwise reports animal wording it could never have matched
+        advise._TOPIC_TERMS = [({"nitrogen"}, ["yield", "nitrate supply"])]
         w = advise.answer_all(qs, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake(), n_widen=99)
-        self.assertEqual(w[0].get("widened"), ["nitrate supply"])
-        self.assertIn("search was widened to: nitrate supply", advise.report_text(w, {"version": "v", "cards": 2, "job": "t"}))
+        self.assertEqual(w[0].get("widened"), ["yield"])
+        rep_w = advise.report_text(w, {"version": "v", "cards": 2, "job": "t"})
+        self.assertIn("search was widened to: yield", rep_w)
+        self.assertNotIn("nitrate supply", rep_w)
         advise._TOPIC_TERMS = None
         # design draft per route: checked card fields; model factors only when quoted from a cited card
         d = small[0]["routes"][0]["draft"]

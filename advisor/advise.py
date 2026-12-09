@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.13"  # v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.14"  # v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -652,10 +652,20 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
             continue
         seen = {c["pmcid"] for c in r["pool"]}
         cix = r["cix"]
-        ranked = [c for c in cix.rank(" ".join([r["read"]["topics"][0], *extra, *r["read"]["aspects"]]), n_pool * 5) if c["pmcid"] not in seen]
-        phrases = [set(retrieve.tokens(x)) for x in extra if retrieve.tokens(x)]
-        new = [c for c in ranked if any(p <= set(cix.toks[cix.pos[id(c)]]) for p in phrases)][:n_pool]
-        r["widened"] = extra
+        ranked = cix.rank(" ".join([r["read"]["topics"][0], *extra, *r["read"]["aspects"]]), n_pool * 5)
+        # a topic's synonyms are written for every organism, so a plant question picks up animal wording and the
+        # other way round ("cold" -> "shivering response"). Rather than ask what kind of organism this is, name only
+        # the terms some paper of this organism actually uses: its own cards answer that for us.
+        phrases = [(x, set(retrieve.tokens(x))) for x in extra if retrieve.tokens(x)]
+        used, new = set(), []
+        for c in ranked:
+            hit = [x for x, ph in phrases if ph <= set(cix.toks[cix.pos[id(c)]])]
+            if not hit:
+                continue
+            used.update(hit)
+            if c["pmcid"] not in seen and len(new) < n_pool:
+                new.append(c)
+        r["widened"] = [x for x in extra if x in used]
         r["pool"] = r["pool"] + new
         wide.append((r, new))
         jobs += [judge_job(r, c, r["read"]["search_terms"] + extra) for c in new]

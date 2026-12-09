@@ -117,6 +117,34 @@ class P(unittest.TestCase):
         self.assertIn("**Route B: treatment trial**", rm)
         self.assertIn("#### The studies this route comes from", rm)
         self.assertIn("**S1**", rm)
+        # a question that fits none of the objectives ("what should I measure?") is read as other; no card can match
+        # that, so the objective is not required and the main topic carries the answer
+        class Other(advise.Fake):
+            def run(self, jobs):
+                out = super().run(jobs)
+                for i, (_, _, sc) in enumerate(jobs):
+                    if sc is advise.READ_SCHEMA:
+                        out[i] = json.dumps(dict(json.loads(out[i]), objective="other"))
+                    elif "same_objective" in sc.get("properties", {}):
+                        out[i] = json.dumps(dict(json.loads(out[i]), same_objective=False))
+                return out
+        ix2 = advise.IdfTable(os.path.join(pack, "idf.json"))
+        o = advise.answer_all(qs, slim, ix2, Other())
+        self.assertTrue(o[0]["open_objective"])
+        self.assertTrue(o[0]["kept"], "a card covering the topic is kept when the objective is other")
+        self.assertNotIn("with this objective", advise.report_text(o, {"version": "v", "cards": 2, "job": "t"}))
+        # a real objective that no card shares still reports that, and keeps nothing
+        class Mism(advise.Fake):
+            def run(self, jobs):
+                out = super().run(jobs)
+                for i, (_, _, sc) in enumerate(jobs):
+                    if "same_objective" in sc.get("properties", {}):
+                        out[i] = json.dumps(dict(json.loads(out[i]), same_objective=False))
+                return out
+        m = advise.answer_all(qs, slim, advise.IdfTable(os.path.join(pack, "idf.json")), Mism())
+        self.assertFalse(m[0]["open_objective"])
+        self.assertEqual(m[0]["kept"], [])
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

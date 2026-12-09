@@ -1,4 +1,4 @@
-"""Study paths (cards v3: techniques added; v2 added organism and genes): one card per paper, start -> steps -> outcome, every part quoted from that paper.
+"""Study paths (cards v4: groups added; v3 added techniques; v2 added organism and genes): one card per paper, start -> steps -> outcome, every part quoted from that paper.
 
 A path card is what one study did, in order, so an answer can show a design that really existed instead of one
 assembled from scattered passages:
@@ -61,9 +61,21 @@ def _item(field, extra=None):
     return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
 
 
+# What was compared and how many independent units each group had. layout covers field and clinical designs and
+# population covers breeding material, so neither fits a bench or animal study, where the design IS the groups and
+# their n: half the corpus therefore recorded no design at all. This field is free text in the paper's own words,
+# so it fits any setting (wells, pots, cages, dams, patients, plots).
+GROUPS_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["compared", "n_per_group", "unit", "quote"],
+    "properties": {"compared": {"type": "array", "maxItems": 8, "items": {"type": "string", "maxLength": 60}},
+                   "n_per_group": {"type": "string", "maxLength": 60},
+                   "unit": {"type": "string", "maxLength": 60}, "quote": Q}}
+
 TECH_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["layout", "population", "assays", "analyses"],
+    "type": "object", "additionalProperties": False,
+    "required": ["layout", "population", "groups", "assays", "analyses"],
     "properties": {
+        "groups": GROUPS_SCHEMA,
         "layout": _item("layout", {"replication": {"type": "string", "maxLength": 80},
                                    "allocation_unit": {"type": "string", "maxLength": 60},
                                    "measured_unit": {"type": "string", "maxLength": 60}}),
@@ -121,7 +133,14 @@ SYSTEM = (
     "genes: genes the study names (symbols or IDs as written), with their role: studied (the study's focus), "
     "candidate (found or proposed by it), marker_or_reference (reference or housekeeping genes, markers), transgene; "
     "empty if none. "
-    "techniques: layout (how units were arranged: " + "; ".join(f"{v} = {d}" for v, d, _ in TECH["layout"]) + "), with "
+    "techniques: groups (what the study compared and how big each group was: compared = the groups set against each "
+    "other in the paper's own words (wild type, knockout; control, treated; healthy, diseased; empty if the study "
+    "compared nothing), n_per_group = how many independent units each group had, as written (\"5\", \"n = 8 per "
+    "genotype\", \"three biological replicates\"; \"not stated\" if the paper does not say), unit = what one of "
+    "those is (a mouse, a dam, a litter, a well, a plate, a pot, a plot, a patient), and the exact words that give "
+    "them. Read these for every study, whatever the setting: a bench or animal study usually states no layout and no "
+    "population, and its groups and n are its whole design. "
+    "layout (how units were arranged: " + "; ".join(f"{v} = {d}" for v, d, _ in TECH["layout"]) + "), with "
     "the replication as written, the allocation unit (what a treatment was assigned to: plot, pot, cage, pen, tank, "
     "litter, patient, cluster) and the measured unit (what was measured: plant, leaf, animal, sample, biopsy), which "
     "can differ; population (the material's structure: "
@@ -183,6 +202,14 @@ def verify_techniques(t, source, checks):
         x["verified"] = v is not None
         x["links"] = LINKS.get((field, x.get("kind")), {}) if v is not None else {}
         out[key] = x
+    # groups has no controlled vocabulary, so there are no links to attach: it is kept and marked like layout, and
+    # a group name the paper does not write is dropped, as a level the model invented would otherwise reach Biodes.
+    g = dict(t.get("groups") or {})
+    v = answer.verified_quote(g.get("quote"), source) if g.get("quote") else None
+    g["quote"] = v or g.get("quote", "")
+    g["verified"] = v is not None
+    g["compared"] = [c for c in (g.get("compared") or []) if answer.nospace(c) and answer.nospace(c) in answer.nospace(source)]
+    out["groups"] = g
     defs = {d.lower() for rows in TECH.values() for _, d, _ in rows}
     for field, key in (("assay", "assays"), ("analysis", "analyses")):
         kept = []
@@ -211,6 +238,8 @@ class FakePaths:
                                 "layout": {"kind": "rcbd", "name": "RCBD", "replication": "3", "allocation_unit": "plot", "measured_unit": "plant",
                                            "quote": u.split("Methods: ", 1)[1][:25]},
                                 "population": {"kind": "diversity_panel", "name": "panel", "size": "", "quote": "no such words"},
+                                "groups": {"compared": ["B73", "never written here"], "n_per_group": "3",
+                                           "unit": "plot", "quote": u.split("Methods: ", 1)[1][:25]},
                                 "assays": [{"kind": "rnaseq", "name": "RNA-seq", "quote": u.split("Methods: ", 1)[1][:20]},
                                            {"kind": "qpcr", "name": "qPCR", "quote": "made-up words here"}],
                                 "analyses": []},

@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.11"  # v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.12"  # v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -223,7 +223,14 @@ def route_draft(route, by, fit=None, organism=None):
     m = majority([(i, first_number(x.get("replication"))) for i, x in lay])
     if m:
         d["design.reps"], src["design.reps"] = m
+    # what the study compared and how many units each group had (cards v4). layout describes field and clinical
+    # designs and population describes breeding material, so for bench and animal work both are empty and this is the
+    # only record of the design there is.
+    grp = [(i, ((by[i].get("techniques") or {}).get("groups") or {})) for i in ids]
+    grp = [(i, x) for i, x in grp if x.get("verified")]
     m = majority([(i, (x.get("allocation_unit") or "").strip().lower()) for i, x in lay])
+    if not m:
+        m = majority([(i, clean(x.get("unit") or "").strip().lower()) for i, x in grp])
     if not m:
         # laboratory studies rarely state a layout, so nothing above fires for them; what the study was run on is
         # then the population the card does record (its name, not its kind: "primary human trophoblasts", not
@@ -242,12 +249,23 @@ def route_draft(route, by, fit=None, organism=None):
     pop = [(i, ((by[i].get("techniques") or {}).get("population") or {})) for i in ids]
     pop = [(i, x) for i, x in pop if x.get("verified") and x.get("kind") not in ("not_applicable", None)]
     if "design.reps" not in d:
-        # no layout states the replication, so the group size the population records ("10 mice per group") is the
-        # nearest thing the papers give; first_number keeps it to a plausible replicate count.
-        m = majority([(i, first_number(x.get("size"))) for i, x in pop])
+        m = majority([(i, first_number(x.get("n_per_group"))) for i, x in grp])
+        if not m:
+            # no layout and no group size, so the population's size ("10 mice per group") is the nearest thing the
+            # papers give; first_number keeps it to a plausible replicate count.
+            m = majority([(i, first_number(x.get("size"))) for i, x in pop])
         if m:
             d["design.reps"], src["design.reps"] = m
-    fac = route_times(route, by, ids)
+    # the groups a study set against each other are a treatment factor, already checked word by word against the
+    # paper when the card was made, so they need no second quote check here
+    fac = []
+    for i, x in grp:
+        lv = [c for c in dict.fromkeys(x.get("compared") or []) if c]
+        if len(lv) >= 2:
+            fac = [{"name": "group", "levels": lv[:8], "from": i, "role": "treatment",
+                    "quote": clean(x.get("quote") or "")[:250]}]
+            break
+    fac += route_times(route, by, ids)
     return {"fields": d, "sources": src, "factors": fac, "ids": ids, "other_organism": other}
 
 

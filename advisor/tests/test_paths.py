@@ -183,6 +183,23 @@ class TestLabDraft(unittest.TestCase):
         self.assertEqual([f["name"] for f in d["factors"]], ["timepoint"])
         self.assertEqual(d["factors"][0]["levels"], ["D8.5", "D14.5"])
 
+    def test_groups_give_the_unit_the_n_and_the_comparison(self):
+        c = dict(self.CARD, techniques={"groups": {"compared": ["wild type", "Nodal knockdown"],
+                                                   "n_per_group": "5", "unit": "dam",
+                                                   "quote": "five dams per genotype", "verified": True}})
+        d = advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": c})
+        self.assertEqual(d["fields"]["experimental_unit"], "dam")
+        self.assertEqual(d["fields"]["design.reps"], 5)
+        g = [f for f in d["factors"] if f["role"] == "treatment"]
+        self.assertEqual(g[0]["levels"], ["wild type", "Nodal knockdown"])
+
+    def test_an_unverified_or_one_sided_group_is_not_used(self):
+        c = dict(self.CARD, techniques={"groups": {"compared": ["wild type"], "n_per_group": "5", "unit": "dam",
+                                                   "quote": "q", "verified": False}})
+        d = advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": c})
+        self.assertNotIn("experimental_unit", d["fields"])
+        self.assertEqual([f for f in d["factors"] if f["role"] == "treatment"], [])
+
     def test_only_the_question_s_organism_fills_the_draft(self):
         mouse = dict(self.CARD, organism={"name": "Mus musculus", "quote": "q", "verified": True})
         cow = dict(self.CARD, organism={"name": "Bos taurus", "quote": "q", "verified": True},

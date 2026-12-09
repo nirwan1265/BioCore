@@ -69,6 +69,152 @@ related); only papers judged the same topic in the same organism ("yes") answer;
 4. **Review**: `report.md` to read, `review.tsv` to mark each answer useful or not and each citation supports
    or not. That decides whether the answers are worth building into the app.
 
+## Runbook: papers to a live advisor
+
+Every step is resumable and each one checks the step before it. Start at the step you need; nothing below it
+depends on anything above it except through the file it writes. Paths assume the cluster:
+
+```bash
+BASE=/gpfs_common/share01/maize/ntanduk
+PY=/usr/local/usrapps/maize/ntanduk/biodes-gpu/bin/python
+cd /share/maize/ntanduk/BioCore && git pull
+```
+
+### 01. Search and download papers (login node, internet; hours)
+
+Compute nodes have no internet, so this runs on the login node, in `tmux`. Targets live in
+BioDesignGPT `data-raw/evidence/search_targets.tsv`; add rows there first, and check each new query's hit count
+with `Rscript search_papers.R --count <key>` before downloading. Papers already held are skipped.
+
+```bash
+tmux new -s papers
+conda activate <the R env>            # so Rscript is on PATH inside tmux
+S=$BASE/design/evidence_search_v3; mkdir -p $S/_logs
+cd /share/maize/ntanduk/BioDesignGPT/data-raw/evidence
+# every PMCID already carded, so nothing is fetched twice
+( cat $BASE/have_corpus_v1.txt; ls $BASE/design/evidence_search_v2/*/methods_text/ | grep '^PMC' | sed 's/\.txt$//' ) | sort -u > $BASE/have_corpus_v3.txt
+cat targets_v3.txt | xargs -P 6 -I{} sh -c "$(which Rscript) search_papers.R --target {} --out $S --have $BASE/design/evidence --have-list $BASE/have_corpus_v3.txt >> $S/_logs/{}.log 2>&1"
+```
+
+Check: `ls $S/*/methods_text/ | grep -c '^PMC'`. Re-running the same `xargs` line continues where it stopped.
+Needs `ENTREZ_KEY` in `~/.Renviron` (`grep ENTREZ ~/.Renviron`); without it the NCBI download is several times
+slower.
+
+### 02. Relevance screen and a corpus (GPU)
+
+Keeps designed experiments and drops the rest; about a third are dropped.
+
+```bash
+NEW=$BASE/corpus/corpus_v3_$(date +%Y%m%d)
+$PY training/corpus/prepare_corpus.py --root $BASE/design/evidence_search_v3 --splits training/paper_questions/splits \
+  --batches training/paper_questions/batches --exclude-ids $BASE/have_corpus_v3.txt --out $NEW
+```
+
+Then the screen and `merge_relevance` (training/corpus/README.md), old and new joined into one
+`corpus_v<N>_<stamp>`; the slurm files pick the newest by name.
+
+### 03. Index (login node, CPU)
+
+```bash
+$PY advisor/retrieve.py build --corpus $(ls -dt $BASE/advisor_index/corpus_v[0-9]* | head -1)
+```
+
+### 04. Abstracts of the new papers only
+
+```bash
+$PY advisor/fetch_abstracts.py --skip $BASE/advisor_index/abstracts_all_v1.jsonl --out $BASE/advisor_index/abstracts_all_v3.jsonl
+```
+
+### 05. Cards (GPU, 16 shards, ~1 to 2 h)
+
+One card per paper: start, steps, outcome, organism, genes, techniques, groups. Every quote is checked against
+the paper and anything unquoted is dropped.
+
+```bash
+for K in $(seq 0 15); do
+  STEP=cards SHARD=$K/16 ABSTRACTS=$BASE/advisor_index/abstracts_all_v3.jsonl sbatch --exclude=gpu42 advisor/paths.slurm
+done
+```
+
+Check: `squeue`, then `wc -l $BASE/advisor_index/paths_all_v3_s*of16_v3.jsonl`. A shard writes every 256 papers
+and stops at the 1 h 55 m limit with what it has; submitting the same `SHARD=K/N` again adds only what is
+missing (`--resume`). Failed cards: `PMCIDS=file STEP=cards` re-cards just those.
+
+### 06. Re-card when the card schema changes
+
+Needed whenever `paths.py` gains a field (v2 organism and genes, v3 techniques, v4 groups): old cards do not
+have it, so the questions that need it fall back to Biodes' defaults. Pick the cards that need the new field
+rather than all of them.
+
+```bash
+# example: v4 groups, which only bench and animal studies were missing
+cat $BASE/advisor_index/paths_all_*_relabeled.jsonl $BASE/advisor_index/paths_all_v2_*_v3.jsonl | python3 -c "
+import sys, json
+seen = set()
+for l in sys.stdin:
+    try: c = json.loads(l)
+    except Exception: continue
+    if c.get('setting') in ('laboratory', 'animal_housing') and c['pmcid'] not in seen:
+        seen.add(c['pmcid']); print(c['pmcid'])
+" > $BASE/recard_v4.txt
+cat $BASE/advisor_index/abstracts_all_*.jsonl | python3 -c "
+import sys, json
+want = set(open('$BASE/recard_v4.txt').read().split()); seen = set()
+for l in sys.stdin:
+    try: c = json.loads(l)
+    except Exception: continue
+    p = c.get('pmcid')
+    if p in want and p not in seen: seen.add(p); sys.stdout.write(l)
+" > $BASE/advisor_index/abstracts_recard_v4.jsonl
+for K in $(seq 0 15); do
+  STEP=cards SHARD=$K/16 ABSTRACTS=$BASE/advisor_index/abstracts_recard_v4.jsonl sbatch --exclude=gpu42 advisor/paths.slurm
+done
+```
+
+The two `wc -l` counts must match before submitting: an abstract missing for a PMCID means that paper is
+skipped silently.
+
+### 07. Export the pack
+
+`export_cards.py` keeps each paper's **last** valid card, so the newest card files go last on the command line.
+
+```bash
+$PY advisor/export_cards.py --out $BASE/advisor_pack \
+  --paths $BASE/advisor_index/paths_all_*_relabeled.jsonl \
+          $BASE/advisor_index/paths_all_v2_*_v3.jsonl \
+          $BASE/advisor_index/paths_recard_v4_s*of16_v3.jsonl
+```
+
+It prints the card count and the advisor version; check both before uploading.
+
+### 08. Upload (needs an HF write token)
+
+```bash
+hf upload nirwan1265/biodes-advisor-cards $BASE/advisor_pack . --repo-type dataset
+hf upload nirwan1265/biocore-advisor advisor_space/app.py app.py --repo-type space
+```
+
+Both are needed when the advisor changes: `advise.py` travels inside the pack (`code/advise.py`), the Space's
+own `app.py` does not. Uploading one and not the other is why route panes come back empty.
+Then restart the Space (Settings, Restart) and wait for Running.
+
+### 09. BioCore on Posit
+
+Only when files under `app/` change. Update the checksums first or the publish is rejected:
+
+```bash
+python3 - <<'EOF'
+import json, hashlib, os
+os.chdir("app")
+m = json.load(open("manifest.json"))
+for f, v in m["files"].items(): v["checksum"] = hashlib.md5(open(f, "rb").read()).hexdigest()
+json.dump(m, open("manifest.json", "w"), indent=2); open("manifest.json", "a").write("\n")
+EOF
+```
+
+Then publish from RStudio as usual, and test one question end to end: routes appear, a route button designs,
+and the simulate step offers the routes.
+
 ## Run (cluster)
 
 ```bash

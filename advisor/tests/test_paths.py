@@ -394,6 +394,12 @@ class P(unittest.TestCase):
             self.assertNotIn("rattus", advise.organism_words(["strategy"]))   # a word row matches whole words
             self.assertEqual(advise.organism_words([]), set())
 
+        # a card is let through by the rulebook's name for the topic as well as by the question's own words:
+        # requiring every word of "cold susceptibility" rejects every paper that says "cold tolerance"
+        if advise.rules_path():
+            self.assertIn("low temperature", advise.topic_terms_for("cold susceptibility"))
+            self.assertIn("water deficit", advise.topic_terms_for("drought tolerance"))
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

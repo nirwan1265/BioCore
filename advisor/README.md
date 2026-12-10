@@ -80,6 +80,21 @@ PY=/usr/local/usrapps/maize/ntanduk/biodes-gpu/bin/python
 cd /share/maize/ntanduk/BioCore && git pull
 ```
 
+Which steps a change needs, so none is forgotten:
+
+| what changed | run |
+| --- | --- |
+| more papers downloaded | 01 → 02 → 03 → 04 → 05 → 07 → 08, then 11 → 12 |
+| the card schema (a new field on a card) | 06 on every shard → 07 → 08, then 11 → 12 |
+| advise.py, answer.py or anything the advisor reads | 08 (code only), then 11 → 12 |
+| rules.tsv edited | 08 (the pack carries `code/rules.tsv`), then 11 → 12 |
+| anything under `app/` | 09 |
+| nothing, but the answers look wrong | 11 → 12, then fix, then 08 and 11 → 12 again |
+
+Step 08 is the one that is easy to skip and costly to miss: the Space reads the pack, not the repository, so a
+fix pushed to git changes nothing until the pack is uploaded. Twice this has looked like a code bug. The
+report prints the advisor version and the pack version on its first line; when they disagree, that is why.
+
 ### 01. Search and download papers (login node, internet; hours)
 
 Compute nodes have no internet, so this runs on the login node, in `tmux`. Targets live in
@@ -220,6 +235,102 @@ EOF
 
 Then publish from RStudio as usual, and test one question end to end: routes appear, a route button designs,
 and the simulate step offers the routes.
+
+### 10. Grow the vocabulary from the abstracts
+
+rules.tsv maps the words a researcher asks in to the words papers write in. A question whose wording it does
+not cover reaches no papers however many are there: "cold susceptibility" matched nothing until the table knew
+it means "cold tolerance". Every row was written by hand, so the abstracts are asked what is missing.
+
+```bash
+$PY advisor/mine_topic_terms.py --abstracts $BASE/advisor_index/abstracts_*.jsonl \
+  --rules ../BioDesignGPT/inst/agent/rules.tsv --common 8 --out /tmp/topic_candidates.tsv
+
+$PY advisor/mine_topic_terms.py --abstracts $BASE/advisor_index/abstracts_*.jsonl \
+  --rules ../BioDesignGPT/inst/agent/rules.tsv --mode alias --min-count 5 --out /tmp/aliases.tsv
+```
+
+Check the "filler words" line it prints first: those must be function words only. If a word of the subject
+("stress", "expression") is among them, `--common` is too high and real names are being filtered out; 8 suits
+this corpus, 200 does not.
+
+`alias` mines the abbreviation a paper introduces and then uses (`southern corn rust (SCR)`), which is the
+name no reader would type. `expand` mines multi-word synonyms. Read `alias` first: it is shorter and nearly
+all of it is right. For `expand`, the rows that move the most questions are not the highest lift but the ones
+on heads with many papers:
+
+```bash
+awk -F'\t' '$4 >= 200 && $6 >= 8' /tmp/topic_candidates.tsv | sort -t$'\t' -k4 -rn | head -50
+```
+
+Neither writes to rules.tsv. Add the rows you believe, by hand, under the category each belongs to -- `assay`
+for rna-seq and elisa, `organism` for the Latin binomials, `topic_term` for the rest:
+
+```
+topic_term<TAB>head<TAB>words<TAB>word; word; word<TAB>note<TAB>advisor
+```
+
+A synonym nobody checked widens every search that touches its head and nothing downstream catches it. That a
+human vouched for each row is the table's whole value; this step finds the next hundred, it does not skip
+reading them. Re-upload the pack (step 08) after editing, since `code/rules.tsv` travels inside it.
+
+### 11. Test a hundred questions
+
+One question tells you nothing about a rule you just wrote. `advisor/questions/night_100.txt` spreads 100 over
+plants, animals, bench, clinical, microbes, method development and deliberately vague asks, split into four
+files so a wall-kill costs 25 and not 100 (advise.py has no --resume).
+
+```bash
+CARDS="$(ls $BASE/advisor_index/paths_all_*_relabeled.jsonl \
+            $BASE/advisor_index/paths_all_v2_*_v3.jsonl \
+            $BASE/advisor_index/paths_recard_v4_s*of16_v3.jsonl)"
+for Q in advisor/questions/qn0*.txt; do
+  STEP=answer QUESTIONS=$Q CARDS="$CARDS" sbatch --exclude=gpu42 advisor/paths.slurm
+done
+```
+
+`CARDS` matters: unset, paths.slurm reads the newest single card file, which is one shard of sixteen. Check
+the `cards:` line in the log says ~54,000. Each job is about 4 minutes of model loading and 4 of answering.
+
+### 12. Read what came back
+
+```bash
+grep -h "not valid JSON\|^{\"questions\"" $(ls -t logs/*.out | head -4)
+$PY advisor/summarize_runs.py --flagged $(ls -t $BASE/advisor_runs/paths_qn0*/report.md | head -4)
+```
+
+The first line is the health check: any "not valid JSON" means answers were discarded, and the summary counts
+are then measuring a crippled run. The second gives one line per question, worst first, counting only what the
+advisor says about itself:
+
+| marker | what it means |
+| --- | --- |
+| `no_studies` | nothing in the papers covers the question |
+| `thin` | the papers record almost none of the route's design |
+| `missing_part` | no study on the route works on a part the question asked for |
+| `suggested_step` | a step BioCore wrote, with no paper behind it |
+| `loose_number` | a step states a number its cited study never gave |
+| `defaults` | design fields Biodes will fill with its own defaults |
+| `widened` | the question's own words found too little |
+
+Compare runs by their totals, and only ever within one run: the glob picks up older directories, and the
+script warns when a question appears twice. A fix is worth keeping when a marker falls and the others hold.
+
+### 13. The models (BioDesignGPT, separate from all of the above)
+
+Nothing in steps 01 to 12 trains anything. The advisor reads cards with an off-the-shelf model. The two
+fine-tuned models live in BioDesignGPT and are fed by a different branch off the same papers:
+
+- paper questions -- `training/paper_questions/`, 8,200 papers read, 4,595 given a question and a gold spec by
+  hand, 3,605 skipped with a reason. `show_batch.py START COUNT` prints a batch for labelling, `write_batch.py`
+  merges a label file, `validate.py` checks the spec against the schema and the prompt.
+- intent model -- `intent/`, Qwen2.5-1.5B + LoRA, reads the analysis goal. Round 3 is served.
+- prompt tagger -- `training/`, tags organism, counts, units, factors and levels. Round 5b.
+
+Growing the corpus does not improve either until new paper questions are written from the new papers and a
+round is retrained. Before spending that, write a test set by hand: the gold specs were never checked against
+the papers, only against the schema and the prompt, so the accuracy figures measure agreement with one
+reading rather than with the papers.
 
 ## Run (cluster)
 

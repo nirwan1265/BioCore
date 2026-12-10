@@ -128,6 +128,88 @@ worst first, counting only the markers the advisor writes about itself. Steps 11
 One question tells you nothing about a rule you just wrote. Three rules written this way looked right and did
 nothing, and the hundred is what showed it.
 
+## Every script, in the order it runs
+
+### The library branch (`advisor/`)
+
+| script | what it does |
+| --- | --- |
+| `retrieve.py` | Two BM25 levels (k1 = 1.2, b = 0.75): one over papers, one over the passages inside a paper. `build` makes the word index from the corpus; the advisor reuses the same tokeniser and idf at question time so a question is scored the way the corpus was. |
+| `fetch_abstracts.py` | The corpus keeps methods sections only, so the outcome of a study ("what did it find") is missing. Pulls abstracts from Europe PMC. Login node: it needs the internet, compute nodes have none. |
+| `paths.py` | Writes the cards. The 72B reads title + abstract + methods under a JSON schema and returns start, steps, layout, population, groups, assays, analyses, genes and outcome, each with a quote. Then code checks every quote against the paper's own text: a step whose quote is absent is dropped, an outcome whose quote fails is kept and flagged. 16 shards, `--resume` per shard. |
+| `traits.py` | Matches a study's outcome to trait-ontology terms, so "dry grain yield" and "grain yield and green cob yield" land on the same trait. No trait list in the code -- the ontology files are the list. |
+| `relabel.py` | Re-labels assays and analyses of old cards against the current `techniques.tsv`, for kinds that did not exist when those cards were written. Cheaper than re-carding when only the vocabulary moved. |
+| `export_cards.py` | Builds the pack: each paper's last valid card, the idf, `code/advise.py`, `code/answer.py`, `code/rules.tsv`. The pack is what the Space and the cluster both read. |
+| `mine_topic_terms.py` | Proposes rulebook rows from the abstracts (below). Writes nothing to `rules.tsv`. |
+
+### Answering (`advisor/`)
+
+| script | what it does |
+| --- | --- |
+| `advise.py` | The whole question-time pipeline and the report. ~1,350 lines: read, find, judge, group into routes, plan, draft, and every check. `VERSION` at the top carries the history of what each version fixed and why. |
+| `answer.py` | The model backend. `Teacher.run([(system, user, schema)])` returns JSON text, schema-constrained through vLLM + xgrammar, with a per-schema token budget computed from the schema's own limits. |
+| `gemini.py` | The same interface against Gemini, for the public Space. Smaller model, no GPU, no cluster. |
+| `summarize_runs.py` | Reduces a run of reports to one line per question, worst first, counting only the markers the advisor writes about itself. |
+| `paths.slurm` | The cluster entry point. `STEP=card` writes cards, `STEP=answer` answers questions. `CARDS` must be set or it reads one shard of sixteen. |
+
+### The app (`app/`)
+
+| file | what it does |
+| --- | --- |
+| `app.R` | The three-step page (design, simulate, analyse), the palette and the routing between steps. |
+| `R/advisor.R` | The route tabs: the four lines, the warnings, the plan, and the button that hands a route's draft to Biodes. |
+| `R/editor.R`, `R/population.R`, `R/replicates.R` | Editing the StudySpec by hand: factors and levels, the population, the replicate count and what the design can detect. |
+| `R/sim_editor.R`, `R/teach.R`, `R/helpers.R` | The Simitall step, the explanations shown beside each field, and shared helpers. |
+
+### The training branch (`BioDesignGPT`)
+
+| script | what it does |
+| --- | --- |
+| `training/paper_questions/sample_papers.py` | Samples papers stratified by species and technique, holding four species out entirely, and writes a compact digest per paper. |
+| `training/paper_questions/show_batch.py` | Prints 25 papers compactly for labelling. |
+| `training/paper_questions/write_batch.py` | Merges a hand-written label file with the paper metadata into a batch. |
+| `training/paper_questions/validate.py` | Checks each spec against the schema and against its own prompt (a prompt saying three reps and a spec saying four is caught). It does not check the spec against the paper. |
+| `training/paper_questions/freeze_split.py` | Freezes train / dev / test so a later round cannot leak. |
+| `intent/generate_*.py`, `label_teacher.py` | Generates extra questions and labels them with the 32B teacher, twice per question, forward and reversed. |
+| `intent/build_sets.py`, `eval_intent.py`, `package_model.py` | Builds the training sets, scores a round, and packages the LoRA for the Space. |
+
+## The techniques, and why each one is there
+
+**Quote verification.** Every field on a card carries the words it came from, and code checks those words
+appear in the paper. This is what makes a machine-written card usable without reading the paper, and it is
+applied again at question time: a plan step is checked against the cards of its own route, and a number a step
+states ("4 deg C for 7 days") is checked against the study it cites. A model that writes fluently will finish
+a sentence with the values that sentence usually ends with; only the check catches it.
+
+**Judging, not scoring.** Retrieval is a word search, which is cheap and wrong often. A model then reads each
+candidate against the question and answers whether it shares the goal, covers the topic, and which parts of
+the question it works on. Code decides what to do with those answers. The model judges; it never decides.
+
+**Vocabulary in a table, never in code.** Organism names, topic synonyms, assay kinds, the times that are
+growing conditions -- all rows in `rules.tsv`, read by both Biodes and the advisor. A new word is a row, not a
+commit. This is also why the organism a question searches does not depend on how the reader phrased it.
+
+**Mining the corpus for its own vocabulary.** `mine_topic_terms.py` has two modes. *expand* takes a head
+already in the table, finds the abstracts mentioning it, and reports phrases far commoner there than in the
+corpus at large -- that ratio is the lift. *alias* mines the abbreviation a paper introduces and then uses
+("southern corn rust (SCR)"), which is the name no user would ever type. Filler words are taken from the
+corpus's own frequencies rather than a stopword list, since what counts as filler differs between fields.
+Both only propose; a synonym nobody checked widens every search that touches its head.
+
+**Saying what is missing.** A route reports when the papers recorded almost none of its design, when no study
+on it works on a part of the question another route covers, when its studies used material different from the
+person's, and which design fields Biodes will fill with defaults. The alternative is a route that looks like
+every other route and is mostly invention.
+
+**Judging routes against each other, not alone.** Whether routes are stages of one study or alternatives to
+pick between is decided by asking whether one route's readout is the next one's material. Alternatives are
+never offered as a programme, because splitting one budget across competing designs underpowers all of them.
+
+**A hundred questions, not one.** Every rule is checked against the same 100-question set, and runs are
+compared by their marker totals. Three rules written this session looked correct and did nothing: one helped
+only questions that did not need it, one was silently cancelled by a filter, one fired on the wrong column.
+A single question would have shown none of it.
+
 ## What is not done
 
 - The corpus is a plant-genomics library. Of 100 test questions, plants found studies 35 times out of 50;

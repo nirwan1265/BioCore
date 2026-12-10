@@ -4,6 +4,9 @@
 #
 # The draft below is Route B of the nutrient-uptake question, exactly as the advisor produced it. It is the
 # good case: a real layout, a real replicate count, a real factor with real levels taken from one paper.
+#
+# The chain is studyforge_ask() -> make_design() -> write_design_package() -> simitall_from_biodes().
+# studyforge_ask() returns the spec, not a layout; the layout is made separately from the spec's factor levels.
 library(studyforge); library(simitall)
 
 `%||%` <- function(a, b) if (is.null(a)) b else a   # base R only has this from 4.4
@@ -33,11 +36,17 @@ cat("power       : mdd", spec$power$minimum_detectable_difference %||% NA,
     "| power", spec$power$target_power %||% NA, "\n")
 cat("assumed     :", paste(names(spec$assumptions %||% list()), collapse = ", "), "\n")
 
-out <- file.path(tempdir(), "route_b")
-write_design_package(a$book, spec, out)
-cat("\nwrote:", paste(list.files(out), collapse = ", "), "\n")
+# the layout. make_design() takes the treatment names, not the spec, so they come off the spec's first factor.
+trt <- unlist(spec$factors[[1]]$levels)
+book <- make_design(spec$design$chosen %||% "rcbd", trt,
+                    reps = as.integer(spec$design$reps %||% 4), seed = 42)
+cat("\n--- the layout ---\n"); print(utils::head(book, 6))
 
-sim <- simitall_from_biodes(out)
+out <- file.path(tempdir(), "route_b")
+files <- write_design_package(book, spec, out)
+cat("\nwrote:", paste(basename(files), collapse = ", "), "\n")
+
+sim <- simitall_from_biodes(out)        # needs lme4
 cat("\n--- what Simitall simulated ---\n")
 str(sim$data, max.level = 1)
 cat("truth:", paste(names(sim$truth), collapse = ", "), "\n")

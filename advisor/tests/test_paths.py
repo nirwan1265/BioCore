@@ -385,6 +385,15 @@ class P(unittest.TestCase):
         self.assertTrue(advise.organism_match({"organism": {"name": "Zea mays"}}, want))
         self.assertFalse(advise.organism_match({"organism": {"name": "Mus musculus"}}, want))
 
+        # the organism the reader happens to write varies between runs; the rulebook decides the pool. One run
+        # returned ["maize", ""] instead of ["maize", "Zea mays"] and searched 593 of 2543 maize papers.
+        if advise.rules_path():
+            self.assertEqual(advise.organism_words(["maize", ""]), advise.organism_words(["maize", "Zea mays"]))
+            self.assertIn("mays", advise.organism_words(["corn"]))
+            self.assertTrue(advise.organism_words(["rat"]))        # three letters, dropped before the rulebook
+            self.assertNotIn("rattus", advise.organism_words(["strategy"]))   # a word row matches whole words
+            self.assertEqual(advise.organism_words([]), set())
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

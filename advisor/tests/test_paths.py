@@ -222,6 +222,34 @@ class P(unittest.TestCase):
         self.assertEqual(prog["programme"][1]["gate"], "a hit above threshold")
         self.assertIn("stages of one study", "\n".join(advise.programme_lines(prog)))
 
+        # a time inside a growing condition is not a time anything was measured at (rules.tsv time_condition), and
+        # the real duration in the same sentence still comes through
+        if not advise.rules_path():
+            self.skipTest("no rules.tsv reachable: time_condition rows cannot be tested")
+        self.assertEqual(advise.timepoints("grown under a 16 h light/8 h dark photoperiod"), [])
+        self.assertEqual(advise.timepoints("under 16 hour light: 8 hour dark conditions"), [])
+        self.assertEqual(advise.timepoints("under a 16 h light/8 h dark photoperiod for 2-4 days"), ["2 day", "4 day"])
+        self.assertEqual(advise.timepoints("cold stress for 6 h, then 24 h recovery"), ["6 h", "24 h"])
+        self.assertEqual(advise.timepoints("sampled at 0, 24 and 48 h"), ["0 h", "24 h", "48 h"])
+
+        # a method template is a study of another topic: it may say how a study is run, never what it reads out
+        tby = {"S1": {"outcome": {"measure": "cold tolerance", "verified": True},
+                      "techniques": {"groups": {"compared": ["cold", "control"], "verified": True},
+                                     "assays": [{"name": "chlorophyll"}]}},
+               "T1": {"outcome": {"measure": "kernel row number", "verified": True},
+                      "techniques": {"population": {"kind": "nam", "name": "NAM population", "verified": True},
+                                     "assays": [{"name": "RNA-seq"}]}}}
+        mixed = {x["label"]: x["values"] for x in advise.route_shape({"sids": ["S1"], "tids": ["T1"]}, tby)}
+        self.assertEqual(mixed["What is read out"], ["cold tolerance"])      # not the template's trait
+        self.assertNotIn("NAM population", mixed.get("What it is run on", []))
+        only_t = {x["label"]: x["values"] for x in advise.route_shape({"sids": [], "tids": ["T1"]}, tby)}
+        self.assertEqual(only_t["What it is run on"], ["NAM population"])    # method only, when that is all there is
+        self.assertNotIn("What is read out", only_t)
+
+        # cards v4 groups are shown on the card, so what the draft read can be checked against the paper
+        self.assertIn("    - Compared: cold vs control",
+                      advise.technique_lines(tby["S1"]["techniques"]))
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

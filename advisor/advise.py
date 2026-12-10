@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.17"  # v4.17: routes are judged stages of one study (one route's readout is the next one's material, shown in order with the gate each stage has to clear) or alternatives to pick between, so nothing invites running competing designs in parallel on one budget. v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.18"  # v4.18: method templates (studies of another topic) no longer donate biology to a route's four lines, only method, so "what is read out" stopped answering a cold question with kernel row number; a time inside a growing condition is not a sampling time (rules.tsv time_condition: a photoperiod is how the material was grown), which also lets the real duration in the same sentence through; cards show the groups they compared. v4.17: routes are judged stages of one study (one route's readout is the next one's material, shown in order with the gate each stage has to clear) or alternatives to pick between, so nothing invites running competing designs in parallel on one budget. v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -166,12 +166,37 @@ TIME_UNIT = {"h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h", "day": 
              "week": "week", "weeks": "week", "month": "month", "months": "month"}
 
 
+_CONDITION_RE = None
+
+
+def condition_spans(text):
+    """Where a sentence states a growing condition that contains times (a photoperiod, a light:dark cycle). The
+    patterns are rules.tsv rows of category time_condition, never words in this file, so the vocabulary grows in
+    the rulebook with every other term. No rulebook means no spans, and times read as they did before."""
+    global _CONDITION_RE
+    if _CONDITION_RE is None:
+        pats, f = [], rules_path()
+        if f:
+            for line in open(f, encoding="utf-8"):
+                p = line.rstrip("\n").split("\t")
+                if len(p) >= 4 and p[0] == "time_condition":
+                    try:
+                        re.compile(p[3])
+                        pats.append(p[3])
+                    except re.error:
+                        pass
+        _CONDITION_RE = re.compile("|".join(pats), re.I) if pats else False
+    return [m.span() for m in _CONDITION_RE.finditer(text)] if _CONDITION_RE else []
+
+
 def timepoints(text):
     """The distinct times a methods sentence names, in the order written ("from D8.5 to D14.5" -> D8.5, D14.5;
     "at 0, 24 and 48 h" -> 0 h, 24 h, 48 h). Used only when a study measured at more than one of them, which is
     what makes time a factor of the design rather than a detail of one step."""
-    out = []
+    out, skip = [], condition_spans(text or "")
     for m in TIME_RE.finditer(text or ""):
+        if any(a < m.end() and m.start() < b for a, b in skip):
+            continue                 # a growth condition, not a time anything was measured at (rules.tsv)
         stage, lst, lu, one, u = m.groups()
         if stage is not None:
             vals = [("D" + stage, "")]
@@ -478,6 +503,15 @@ def technique_lines(t):
         name = clean(x.get("name") or x.get("kind", "").replace("_", " "))
         return name + (f" [{links}]" if links else "")
     L = []
+    grp = t.get("groups") or {}
+    if grp.get("verified"):
+        # cards v4: what the study set against what, and how many units in each. For bench and animal work this is
+        # the whole of the recorded design, so it is shown first and on every card that has it.
+        lv = [clean(x) for x in dict.fromkeys(grp.get("compared") or []) if clean(x)]
+        n, u = clean(grp.get("n_per_group")), clean(grp.get("unit"))
+        if lv or n:
+            per = "; ".join(x for x in (f"{n} per group" if n else "", f"one unit = {u}" if u else "") if x)
+            L.append("    - Compared: " + (" vs ".join(lv[:8]) or "not stated") + (f" ({per})" if per else ""))
     lay, pop = t.get("layout") or {}, t.get("population") or {}
     if lay.get("verified") and lay.get("kind") not in ("not_stated", None):
         au, mu = lay.get("allocation_unit"), lay.get("measured_unit")
@@ -920,7 +954,13 @@ def route_shape(route, by, draft=None):
     unit a group was counted in), how it is measured (the assays) and what is read out (the outcome measured).
     Every value is a card's own words. A line with no card behind it is left out, never filled with a default, so
     two routes that really do differ read differently and a route with a gap says so by its silence."""
-    ids = [s for s in route["sids"] + route["tids"] if s in by]
+    # method templates are studies of another topic entirely, kept only to show how this kind of study is run. They
+    # may donate method (what it is run on, how it is measured) and never biology: a template's readout is another
+    # topic's trait, and listing it here answered "what do I measure" with kernel row number for a cold question.
+    ids = [s for s in route["sids"] if s in by]
+    only_templates = not ids
+    if only_templates:
+        ids = [s for s in route["tids"] if s in by]
     tech = {i: (by[i].get("techniques") or {}) for i in ids}
     grp = {i: (tech[i].get("groups") or {}) for i in ids}
     pop = {i: (tech[i].get("population") or {}) for i in ids}
@@ -941,8 +981,10 @@ def route_shape(route, by, draft=None):
     how = [(i, a.get("name")) for i in ids for a in (tech[i].get("assays") or [])]
     read = [(i, (by[i].get("outcome") or {}).get("measure")) for i in ids if (by[i].get("outcome") or {}).get("verified")]
     out = []
-    for label, pairs in (("What is varied", varied), ("What it is run on", on),
-                         ("How it is measured", how), ("What is read out", read)):
+    lines = [("What it is run on", on), ("How it is measured", how)] if only_templates else \
+            [("What is varied", varied), ("What it is run on", on),
+             ("How it is measured", how), ("What is read out", read)]
+    for label, pairs in lines:
         seen, vals, src = set(), [], []
         for i, v in pairs:
             v = clean(v or "").strip()

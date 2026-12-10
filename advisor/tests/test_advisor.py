@@ -4,7 +4,7 @@ import gzip, json, os, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
-import answer, retrieve  # noqa: E402
+import advise, answer, retrieve  # noqa: E402
 
 TEXTS = {
     "PMC1": "Maize inbred lines B73 and Mo17 were grown in the field under low and high nitrogen. The experiment was a "
@@ -118,3 +118,34 @@ class T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_route_sim_reads_the_simulators_a_route_asks_for():
+    """The cards name the assays, the analyses and the material; techniques.tsv maps them onto the words
+    simitall's simulators.tsv matches on. Nothing was passed before, so every genetics and assay route stayed
+    off and a question about genes was simulated as one continuous trait."""
+    by = {
+        "S1": {"techniques": {
+            "assays": [{"kind": "rnaseq", "verified": True},
+                       {"kind": "genotyping", "verified": True},
+                       {"kind": "imaging", "verified": True}],      # phenotyping: no simulator of its own
+            "analyses": [{"kind": "association", "verified": True}],
+            "population": {"kind": "ril", "verified": True}}},
+        "S2": {"techniques": {
+            "assays": [{"kind": "rnaseq", "verified": True},
+                       {"kind": "chip_seq", "verified": False}],    # quote failed: not asked for
+            "analyses": [], "population": {"kind": "ril", "verified": True}}},
+    }
+    out, src = advise.route_sim(["S1", "S2"], by)
+    assert out["assays"] == ["gbs", "gwas", "rnaseq"]
+    assert out["population.mating"] == "ril"
+    assert src["population.mating"] == ["S1", "S2"]
+    assert "chip_seq" not in out["assays"]
+
+
+def test_route_sim_is_silent_when_the_cards_record_no_simulator():
+    by = {"S1": {"techniques": {"assays": [{"kind": "trait_measurement", "verified": True}],
+                                "analyses": [{"kind": "treatment_effect", "verified": True}],
+                                "population": {"kind": "not_applicable", "verified": True}}}}
+    out, src = advise.route_sim(["S1"], by)
+    assert out == {} and src == {}

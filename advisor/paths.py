@@ -46,13 +46,19 @@ def read_techniques(path=os.path.join(os.path.dirname(os.path.abspath(__file__))
         for line in f:
             r = dict(zip(head, line.rstrip("\n").split("\t")))
             out.setdefault(r["field"], []).append((r["value"], r["definition"],
-                                                   {k: r.get(k, "") for k in ("studyforge", "simitall", "bioana")}))
+                                                   {k: r.get(k, "") for k in ("studyforge", "simitall", "bioana",
+                                                                             "simitall_field", "simitall_value")}))
     return out
 
 
 TECH = read_techniques()
 VALUES = {f: [v for v, _, _ in rows] for f, rows in TECH.items()}
 LINKS = {(f, v): {k: x for k, x in links.items() if x} for f, rows in TECH.items() for v, _, links in rows}
+# Which StudySpec field a card's own vocabulary fills, and the word simitall's inst/suite/simulators.tsv matches on
+# to switch a simulator route on. Without these the spec reaches Simitall with no assays and no mating, every route
+# above the outcome layer stays off, and a question about genes is simulated as one continuous trait.
+SIM = {(f, v): (links["simitall_field"], links["simitall_value"])
+       for (f, v), links in LINKS.items() if links.get("simitall_field") and links.get("simitall_value")}
 
 
 def _item(field, extra=None):

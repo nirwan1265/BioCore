@@ -149,3 +149,29 @@ def test_route_sim_is_silent_when_the_cards_record_no_simulator():
                                 "population": {"kind": "not_applicable", "verified": True}}}}
     out, src = advise.route_sim(["S1"], by)
     assert out == {} and src == {}
+
+
+def test_pop_size_reads_the_population_not_the_parents():
+    assert advise.pop_size("200 RILs") == 200
+    assert advise.pop_size("derived from 2 parents, 180 RILs") == 180
+    assert advise.pop_size("a panel of 1,560 accessions") == 1560
+    assert advise.pop_size("a RIL population") is None          # no size recorded, no factor
+    assert advise.pop_size("") is None
+
+
+def test_genotype_factor_named_so_simitall_recognises_it():
+    """simitall's genetics.json matches a genotype factor by name alone; without one every genetics route it
+    matched is reported needs_genotype_factor and no genotypes are simulated."""
+    pop = [("S1", {"kind": "ril", "size": "200 RILs", "quote": "a population of 200 RILs", "verified": True})]
+    f = advise.genotype_factor(pop, {})
+    assert len(f) == 1
+    assert f[0]["name"] == "line" and f[0]["n_levels"] == 200 and f[0]["from"] == "S1"
+    assert "levels" not in f[0]        # Biodes names them itself (layout_from_spec); none are invented here
+
+
+def test_genotype_factor_not_made_from_a_group_size():
+    """A mouse inbred_strains card records "8 mice per group" in size: a group size, not a count of strains."""
+    pop = [("S1", {"kind": "inbred_strains", "size": "8 mice per group", "quote": "q", "verified": True})]
+    assert advise.genotype_factor(pop, {}) == []
+    pop = [("S1", {"kind": "ril", "size": "a RIL population", "quote": "q", "verified": True})]
+    assert advise.genotype_factor(pop, {}) == []     # no size recorded

@@ -130,8 +130,13 @@ draft_fix <- function(dr) {
   # a control became D8.5 against D14.5), so they are carried separately and shown as sampling times instead.
   treat <- Filter(function(x) !identical(x$role, "time"), dr$factors %||% list())
   times <- Filter(function(x) identical(x$role, "time"), dr$factors %||% list())
-  if (length(treat)) fix$factors <- lapply(treat, function(x) list(name = x$name, levels = as.list(unlist(x$levels)),
-                                                                   n_levels = length(unlist(x$levels))))
+  # germplasm comes as a count with no level names (200 lines): Biodes names them itself in layout_from_spec, so
+  # the count is carried through rather than flattened to levels = list() and n_levels = 0
+  if (length(treat)) fix$factors <- lapply(treat, function(x) {
+    lv <- as.list(unlist(x$levels))
+    if (length(lv)) list(name = x$name, levels = lv, n_levels = length(lv))
+    else list(name = x$name, n_levels = as.integer(x$n_levels %||% 0))
+  })
   papers <- dr$sources %||% list()
   if (length(treat)) papers$factors <- paste(vapply(treat, function(x) x$source %||% x$from %||% "", ""), collapse = "; ")
   attr(fix, "papers") <- papers

@@ -47,7 +47,8 @@ def read_techniques(path=os.path.join(os.path.dirname(os.path.abspath(__file__))
             r = dict(zip(head, line.rstrip("\n").split("\t")))
             out.setdefault(r["field"], []).append((r["value"], r["definition"],
                                                    {k: r.get(k, "") for k in ("studyforge", "simitall", "bioana",
-                                                                             "simitall_field", "simitall_value")}))
+                                                                             "simitall_field", "simitall_value",
+                                                                             "genotype_factor")}))
     return out
 
 
@@ -59,6 +60,13 @@ LINKS = {(f, v): {k: x for k, x in links.items() if x} for f, rows in TECH.items
 # above the outcome layer stays off, and a question about genes is simulated as one continuous trait.
 SIM = {(f, v): (links["simitall_field"], links["simitall_value"])
        for (f, v), links in LINKS.items() if links.get("simitall_field") and links.get("simitall_value")}
+# What a study's germplasm is called as a design factor, per population kind. simitall's genetics.json only
+# recognises a genotype factor by its name (genotype|line|accession|cultivar|strain|family|...), and without one
+# every genetics route it matched is reported "needs_genotype_factor" and nothing is simulated for it.
+# Only kinds that also switch a genetics route on: a mouse inbred_strains card records "8 mice per group" in its
+# size, which is a group size and not a count of strains, and read as germplasm it invented an 8-level factor.
+GENO = {v: links["genotype_factor"] for (f, v), links in LINKS.items()
+        if f == "population" and links.get("genotype_factor") and links.get("simitall_field")}
 
 
 def _item(field, extra=None):

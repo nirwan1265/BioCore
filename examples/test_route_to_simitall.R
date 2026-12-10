@@ -29,6 +29,9 @@ fix <- list(
 if (!identical(Sys.getenv("WIRED"), "0")) {
   fix[["assays"]]            <- c("gwas", "rnaseq")
   fix[["population.mating"]] <- "ril"
+  # v4.32: the germplasm as a factor. simitall recognises a genotype factor by name alone, so without one it
+  # answered the genetics routes "needs_genotype_factor". No level names: Biodes makes them (layout_from_spec).
+  fix$factors <- c(fix$factors, list(list(name = "line", n_levels = 60L)))
 }
 
 a <- studyforge_ask(question, fix = fix)
@@ -45,7 +48,8 @@ cat("power       : mdd", spec$power$minimum_detectable_difference %||% NA,
 cat("assumed     :", paste(names(spec$assumptions %||% list()), collapse = ", "), "\n")
 
 # the layout. make_design() takes the treatment names, not the spec, so they come off the spec's first factor.
-trt <- unlist(spec$factors[[1]]$levels)
+ftr <- Filter(function(f) length(unlist(f$levels)), spec$factors)   # make_design needs named levels
+trt <- unlist(ftr[[1]]$levels)
 book <- make_design(spec$design$chosen %||% "rcbd", trt,
                     reps = as.integer(spec$design$reps %||% 4), seed = 42)
 cat("\n--- the layout ---\n"); print(utils::head(book, 6))

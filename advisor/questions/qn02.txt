@@ -1,0 +1,25 @@
+I want to do ATAC-seq on sorted immune cell populations. How many donors and how many cells per sample?
+How many patients do I need for a randomised trial comparing two treatments for type 2 diabetes?
+I want to study whether a biomarker predicts response to chemotherapy. What design and what sample size?
+How should I design a case control study of a genetic variant and stroke risk?
+What sample size do I need for a cohort study on diet and cardiovascular outcomes?
+I want to compare two surgical techniques on recovery time. How should patients be allocated?
+How do I design a crossover trial for a sleep intervention?
+What design should I use to test a diagnostic test against a gold standard?
+I want to study gestational diabetes risk factors in a pregnancy cohort. What design?
+How do I design an experiment to measure antibiotic resistance evolution in E. coli?
+I want to compare growth rates of three yeast strains under heat stress. How many replicates?
+How should I design a soil microbial community experiment comparing tillage practices?
+I want to test whether a phage reduces bacterial load in culture. What design and controls?
+How do I design a metagenomics study of wastewater across four treatment stages?
+What design should I use to study nitrogen fixation rates in cyanobacteria under varying light?
+I am developing a new method for measuring chlorophyll fluorescence. How do I validate it against the standard?
+How do I design a study comparing three DNA extraction protocols for plant tissue?
+I want to benchmark four variant callers on simulated and real data. What design?
+How should I validate a new imaging pipeline for root phenotyping?
+I want to compare the reproducibility of two RNA-seq library preparation kits. What design?
+How do I design a ring trial across five labs to assess measurement agreement?
+How do I design a good experiment?
+What is the right number of replicates?
+I want to study plants.
+Help me with my experiment.

@@ -1,0 +1,100 @@
+Which maize lines should I cross to improve cold tolerance at the seedling stage, and how many progeny do I need?
+I want to find genes for drought tolerance in sorghum using a diversity panel. What phenotypes should I measure and how many reps?
+How do I design a field trial to test four nitrogen rates on maize grain yield across three locations?
+I have 300 rice accessions and want to map salt tolerance. Panel or biparental population, and how many plants per accession?
+What is the best way to phenotype root architecture in wheat under phosphorus deficiency in the field?
+I want to test whether a biostimulant improves soybean yield. How should I lay out the trial and how many plots?
+Arabidopsis RNA-seq and ChIP-seq of a transcription factor mutant under cold. How many biological replicates and what timepoints?
+How many plants per genotype do I need for a greenhouse drought experiment in tomato measuring stomatal conductance?
+I want to compare photosynthesis between C3 and C4 grasses in a growth chamber. What design and how many replicates?
+Genomic prediction for flowering time in a maize NAM population: how large should the training set be?
+How do I design a multi-environment trial to estimate genotype by environment interaction for barley yield?
+I want to study heat stress during grain filling in wheat. How should the treatment be applied and to what unit?
+Which traits should I measure to screen potato varieties for late blight resistance in the field?
+I want to test seed priming treatments on germination rate in sorghum. How many seeds per replicate?
+How do I design an experiment to find QTL for kernel number in a maize RIL population?
+Mapping population for aluminium tolerance in rice: what size and what phenotype?
+I want to test three irrigation levels on grapevine berry composition over two seasons. How should I block it?
+How many field plots do I need to detect a 10 percent yield difference in cotton?
+What design should I use to test rhizobium inoculation on nitrogen fixation in common bean?
+I want to profile the root microbiome of maize under low nitrogen. How many plants and how should I pool them?
+I want to test a new drug on tumour growth in mice. How many animals per group and what is the experimental unit?
+How do I design a mouse experiment comparing a treatment and a control in both males and females?
+I am studying diet-induced obesity in rats. How many animals per cage and does cage matter for the analysis?
+What sample size do I need for a behavioural test in mice comparing a knockout line with wild type?
+How should I design a rat study with repeated blood sampling over eight weeks?
+I want to test three doses of a compound on zebrafish larvae survival. How many larvae per dish and how many dishes?
+How do I account for litter effects in a developmental study of mouse pups?
+I want to compare gut microbiota between two mouse strains. How many animals and should I co-house them?
+What is the experimental unit when I treat drinking water for a cage of five mice?
+How many mice do I need to detect a 20 percent change in tumour volume with 80 percent power?
+I want to study cold acclimation in rats. What housing temperature design and how many animals?
+How do I design a chicken feeding trial comparing four diets on body weight gain?
+What design should I use for a dairy cattle trial testing a feed additive on milk yield?
+I want to test a vaccine in pigs. How many animals per pen and is the pen or the animal the unit?
+How do I design a study comparing two breeds of sheep for wool quality?
+What sample size do I need for a cattle GWAS on milk protein content?
+I want to measure heat stress response in broiler chickens. What design and what phenotypes?
+How should I design a fish growth trial comparing three feed formulations in tanks?
+I want to compare semen quality between bull breeds. How many bulls and how many ejaculates each?
+How many biological replicates do I need for RNA-seq of a human cell line treated with a drug?
+I want to do CRISPR knockout screening in HEK293 cells. How many replicates and what controls?
+How should I design a dose response experiment in primary human fibroblasts?
+What is a biological replicate in a cell culture experiment, and how many do I need for proteomics?
+I want to compare three transfection methods in HeLa cells. How many wells per condition?
+How do I design a time course single cell RNA-seq experiment of differentiating stem cells?
+I want to test whether a compound rescues a mitochondrial defect in patient derived cells. What design?
+How many technical and biological replicates for a western blot comparing two treatments?
+I want to measure cytokine release from stimulated PBMCs from ten donors. How should I analyse donor variation?
+How do I design an organoid experiment comparing drug sensitivity across patient lines?
+What controls do I need for a luciferase reporter assay comparing promoter variants?
+I want to do ATAC-seq on sorted immune cell populations. How many donors and how many cells per sample?
+How many patients do I need for a randomised trial comparing two treatments for type 2 diabetes?
+I want to study whether a biomarker predicts response to chemotherapy. What design and what sample size?
+How should I design a case control study of a genetic variant and stroke risk?
+What sample size do I need for a cohort study on diet and cardiovascular outcomes?
+I want to compare two surgical techniques on recovery time. How should patients be allocated?
+How do I design a crossover trial for a sleep intervention?
+What design should I use to test a diagnostic test against a gold standard?
+I want to study gestational diabetes risk factors in a pregnancy cohort. What design?
+How do I design an experiment to measure antibiotic resistance evolution in E. coli?
+I want to compare growth rates of three yeast strains under heat stress. How many replicates?
+How should I design a soil microbial community experiment comparing tillage practices?
+I want to test whether a phage reduces bacterial load in culture. What design and controls?
+How do I design a metagenomics study of wastewater across four treatment stages?
+What design should I use to study nitrogen fixation rates in cyanobacteria under varying light?
+I am developing a new method for measuring chlorophyll fluorescence. How do I validate it against the standard?
+How do I design a study comparing three DNA extraction protocols for plant tissue?
+I want to benchmark four variant callers on simulated and real data. What design?
+How should I validate a new imaging pipeline for root phenotyping?
+I want to compare the reproducibility of two RNA-seq library preparation kits. What design?
+How do I design a ring trial across five labs to assess measurement agreement?
+How do I design a good experiment?
+What is the right number of replicates?
+I want to study plants.
+Help me with my experiment.
+How many samples do I need?
+What statistical test should I use?
+I want to run a GWAS for cold susceptibility in maize using a mapping population, and what phenotypes should I measure?
+Which phenotypes correlate best with yield under drought in maize, and how should I measure them?
+I want to find genes controlling grain protein content in wheat. Panel size and phenotyping plan?
+How do I design an experiment to test whether a maize gene improves nitrogen use efficiency?
+I want to identify candidate genes for cold tolerance in sorghum using transcriptomics plus GWAS. How do I combine them?
+What design lets me separate genotype effects from field position effects in a 500 line trial?
+I want to test whether a mutant has altered circadian rhythm in Arabidopsis. What timepoints and how many plants?
+How do I design a pseudo time course experiment when sampling is destructive?
+I want to measure gene expression in maize leaves at four developmental stages. Is stage a treatment or a timepoint?
+How many subsamples per plot should I take for a soil nutrient measurement?
+Is a pot or a plant the experimental unit when I apply drought by withholding water from pots?
+I have 120 maize lines and two locations for drought testing. Randomised complete block or alpha lattice?
+I want to test fungicide timing on wheat rust severity. How should I randomise the timings?
+How do I design a split plot experiment with irrigation on main plots and genotypes on subplots?
+What blocking should I use for a greenhouse bench experiment with a temperature gradient?
+I want to run a diallel cross in maize to estimate combining ability. How many parents?
+How do I design a recurrent selection programme for increased oil content in maize?
+What design should I use for a backcross programme introgressing a disease resistance locus?
+I want to evaluate hybrids across ten environments. How many replicates per environment?
+How do I design a speed breeding experiment to shorten generation time in wheat?
+I want to study introgression from teosinte into maize. What population and what markers?
+How do I design an experiment to test seed dormancy differences among wild barley accessions?
+I want to compare lipid profiles across sorghum accessions. How many plants per accession and when to sample?

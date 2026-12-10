@@ -1,0 +1,25 @@
+How many samples do I need?
+What statistical test should I use?
+I want to run a GWAS for cold susceptibility in maize using a mapping population, and what phenotypes should I measure?
+Which phenotypes correlate best with yield under drought in maize, and how should I measure them?
+I want to find genes controlling grain protein content in wheat. Panel size and phenotyping plan?
+How do I design an experiment to test whether a maize gene improves nitrogen use efficiency?
+I want to identify candidate genes for cold tolerance in sorghum using transcriptomics plus GWAS. How do I combine them?
+What design lets me separate genotype effects from field position effects in a 500 line trial?
+I want to test whether a mutant has altered circadian rhythm in Arabidopsis. What timepoints and how many plants?
+How do I design a pseudo time course experiment when sampling is destructive?
+I want to measure gene expression in maize leaves at four developmental stages. Is stage a treatment or a timepoint?
+How many subsamples per plot should I take for a soil nutrient measurement?
+Is a pot or a plant the experimental unit when I apply drought by withholding water from pots?
+I have 120 maize lines and two locations for drought testing. Randomised complete block or alpha lattice?
+I want to test fungicide timing on wheat rust severity. How should I randomise the timings?
+How do I design a split plot experiment with irrigation on main plots and genotypes on subplots?
+What blocking should I use for a greenhouse bench experiment with a temperature gradient?
+I want to run a diallel cross in maize to estimate combining ability. How many parents?
+How do I design a recurrent selection programme for increased oil content in maize?
+What design should I use for a backcross programme introgressing a disease resistance locus?
+I want to evaluate hybrids across ten environments. How many replicates per environment?
+How do I design a speed breeding experiment to shorten generation time in wheat?
+I want to study introgression from teosinte into maize. What population and what markers?
+How do I design an experiment to test seed dormancy differences among wild barley accessions?
+I want to compare lipid profiles across sorghum accessions. How many plants per accession and when to sample?

@@ -1,0 +1,25 @@
+I want to test three doses of a compound on zebrafish larvae survival. How many larvae per dish and how many dishes?
+How do I account for litter effects in a developmental study of mouse pups?
+I want to compare gut microbiota between two mouse strains. How many animals and should I co-house them?
+What is the experimental unit when I treat drinking water for a cage of five mice?
+How many mice do I need to detect a 20 percent change in tumour volume with 80 percent power?
+I want to study cold acclimation in rats. What housing temperature design and how many animals?
+How do I design a chicken feeding trial comparing four diets on body weight gain?
+What design should I use for a dairy cattle trial testing a feed additive on milk yield?
+I want to test a vaccine in pigs. How many animals per pen and is the pen or the animal the unit?
+How do I design a study comparing two breeds of sheep for wool quality?
+What sample size do I need for a cattle GWAS on milk protein content?
+I want to measure heat stress response in broiler chickens. What design and what phenotypes?
+How should I design a fish growth trial comparing three feed formulations in tanks?
+I want to compare semen quality between bull breeds. How many bulls and how many ejaculates each?
+How many biological replicates do I need for RNA-seq of a human cell line treated with a drug?
+I want to do CRISPR knockout screening in HEK293 cells. How many replicates and what controls?
+How should I design a dose response experiment in primary human fibroblasts?
+What is a biological replicate in a cell culture experiment, and how many do I need for proteomics?
+I want to compare three transfection methods in HeLa cells. How many wells per condition?
+How do I design a time course single cell RNA-seq experiment of differentiating stem cells?
+I want to test whether a compound rescues a mitochondrial defect in patient derived cells. What design?
+How many technical and biological replicates for a western blot comparing two treatments?
+I want to measure cytokine release from stimulated PBMCs from ten donors. How should I analyse donor variation?
+How do I design an organoid experiment comparing drug sensitivity across patient lines?
+What controls do I need for a luciferase reporter assay comparing promoter variants?

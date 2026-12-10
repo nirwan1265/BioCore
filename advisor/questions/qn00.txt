@@ -1,0 +1,25 @@
+Which maize lines should I cross to improve cold tolerance at the seedling stage, and how many progeny do I need?
+I want to find genes for drought tolerance in sorghum using a diversity panel. What phenotypes should I measure and how many reps?
+How do I design a field trial to test four nitrogen rates on maize grain yield across three locations?
+I have 300 rice accessions and want to map salt tolerance. Panel or biparental population, and how many plants per accession?
+What is the best way to phenotype root architecture in wheat under phosphorus deficiency in the field?
+I want to test whether a biostimulant improves soybean yield. How should I lay out the trial and how many plots?
+Arabidopsis RNA-seq and ChIP-seq of a transcription factor mutant under cold. How many biological replicates and what timepoints?
+How many plants per genotype do I need for a greenhouse drought experiment in tomato measuring stomatal conductance?
+I want to compare photosynthesis between C3 and C4 grasses in a growth chamber. What design and how many replicates?
+Genomic prediction for flowering time in a maize NAM population: how large should the training set be?
+How do I design a multi-environment trial to estimate genotype by environment interaction for barley yield?
+I want to study heat stress during grain filling in wheat. How should the treatment be applied and to what unit?
+Which traits should I measure to screen potato varieties for late blight resistance in the field?
+I want to test seed priming treatments on germination rate in sorghum. How many seeds per replicate?
+How do I design an experiment to find QTL for kernel number in a maize RIL population?
+Mapping population for aluminium tolerance in rice: what size and what phenotype?
+I want to test three irrigation levels on grapevine berry composition over two seasons. How should I block it?
+How many field plots do I need to detect a 10 percent yield difference in cotton?
+What design should I use to test rhizobium inoculation on nitrogen fixation in common bean?
+I want to profile the root microbiome of maize under low nitrogen. How many plants and how should I pool them?
+I want to test a new drug on tumour growth in mice. How many animals per group and what is the experimental unit?
+How do I design a mouse experiment comparing a treatment and a control in both males and females?
+I am studying diet-induced obesity in rats. How many animals per cage and does cage matter for the analysis?
+What sample size do I need for a behavioural test in mice comparing a knockout line with wild type?
+How should I design a rat study with repeated blood sampling over eight weeks?

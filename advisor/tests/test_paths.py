@@ -288,6 +288,22 @@ class P(unittest.TestCase):
             for step in ro["plan"]["steps"]:
                 self.assertTrue(set(step["from"]) <= allowed, step)
 
+        # the parts of a question a route works on come from what the judge already recorded per card: a card
+        # covering every topic covers them all, one with a shorter list covers only what is on it
+        kept = [{"sid": "S1", "covers": None},                        # covers the main topic and both aspects
+                {"sid": "S2", "covers": ["cold", "GWAS"]},
+                {"sid": "S3", "covers": ["cold"]}]
+        asp = ["GWAS", "mapping population"]
+        self.assertEqual(advise.route_aspects({"sids": ["S2"]}, kept, asp), ["GWAS"])
+        self.assertEqual(advise.route_aspects({"sids": ["S3"]}, kept, asp), [])
+        self.assertEqual(advise.route_aspects({"sids": ["S1"]}, kept, asp), asp)
+        # a route is only marked for a part another route does cover; a part no route covers is said once instead
+        self.assertIn("mapping population", advise.aspect_lines({"misses": ["mapping population"]})[0])
+        self.assertEqual(advise.aspect_lines({"misses": []}), [])
+        gap = {"routes": [{"approach": "a"}, {"approach": "b"}], "feeds": [], "programme": [],
+               "aspects_uncovered": ["mapping population"]}
+        self.assertIn("No study found works on the mapping population", "\n".join(advise.programme_lines(gap)))
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

@@ -54,13 +54,15 @@ advisor_ui <- function(st) {
   route_tab <- function(i) {
     ro <- routes[[i]]
     thin <- length(ro$evidence$thin %||% list()) > 0
+    miss <- unlist(ro$misses %||% list())
     nav_panel(sprintf("Route %s: %s%s", LETTERS[i], gsub("_", " ", ro$approach), if (thin) " (thin)" else ""),
               value = paste0("route_", i),
       div(class = "route-pane",
           div(class = "route-go",
               actionButton(paste0("design_route_", i), "Design this experiment", class = "btn-primary route-design"),
               span(class = "small text-muted",
-                   if (thin) "The papers record almost no design for this route, so Biodes would start mostly from its own defaults."
+                   if (length(miss)) sprintf("No study on this route works on the %s part of your question.", paste(miss, collapse = ", "))
+                   else if (thin) "The papers record almost no design for this route, so Biodes would start mostly from its own defaults."
                    else if (isTRUE(ro$templates_only)) "Biodes starts from these method templates' layout and units; edit anything."
                    else "Biodes starts from these studies' layout, replicates, units, response and factors; edit anything.")),
           shiny::markdown(ro$markdown %||% "")))

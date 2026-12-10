@@ -412,6 +412,21 @@ class P(unittest.TestCase):
         sh = {x["label"]: x["values"] for x in advise.route_shape({"sids": ["S1"], "tids": []}, by)}
         self.assertEqual(sh["How it is measured"], ["RNA-seq"])
 
+        # a question naming no organism left the draft open to every species: a piglet weaning study gave its
+        # timepoints to a plant root experiment. One route is one experiment, so its best-fitting study decides.
+        mix = {"S1": {"organism": {"name": "Zea mays"}, "outcome": {"measure": "ion uptake rate", "verified": True},
+                      "techniques": {"layout": {"kind": "rcbd", "verified": True, "links": {"studyforge": "rcbd"},
+                                                "allocation_unit": "plant", "measured_unit": "", "replication": "7"},
+                                     "population": {}, "groups": {}, "assays": [], "analyses": []},
+                      "steps": [{"step": "grown in nutrient solution"}]},
+               "S8": {"organism": {"name": "Sus scrofa"}, "outcome": {"measure": "weight gain", "verified": True},
+                      "techniques": {"layout": {}, "population": {}, "groups": {}, "assays": [], "analyses": []},
+                      "steps": [{"step": "piglets were weaned at D35 and regrouped at D36"}]}}
+        ro = {"sids": ["S1", "S8"], "tids": [], "approach": "omics_profiling", "question": "nutrient uptake in roots"}
+        d = advise.route_draft(ro, mix, None, [])          # no organism named, as in the real question
+        self.assertEqual(d["ids"], ["S1"])
+        self.assertEqual(d["fields"].get("primary_outcome.name"), "ion uptake rate")
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

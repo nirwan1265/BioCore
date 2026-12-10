@@ -14,8 +14,10 @@ Two modes, both of which only ever propose:
   expand (default)  For each head already in the table, take the abstracts that mention it or one of its known
                     words, and find the phrases far commoner there than in the corpus at large. Lift is that
                     ratio. A phrase has to clear --min-count inside the topic before its lift is believed.
-  alias             Scan for the shapes papers use to name a thing twice -- "cold tolerance (chilling
-                    tolerance)", "water deficit, also known as drought stress" -- which give a pair directly.
+  alias             The abbreviation a paper introduces for a thing and then uses throughout: "southern corn
+                    rust (SCR)", "gene co-expression network analysis (WGCNA)". These are the names a reader
+                    would never type and no multi-word search can reach, and papers state the pair outright.
+                    Multi-word synonyms are expand's job, so the short side here is one token.
 
 Neither writes to rules.tsv. The output is a review file: a synonym nobody checked silently widens every
 search that touches its head, and that is the table's whole value. Add the rows you believe by hand.
@@ -23,8 +25,12 @@ search that touches its head, and that is the table's whole value. Add the rows 
 import argparse, collections, json, re, sys
 
 TOKEN = re.compile(r"[a-z][a-z-]{2,}")
-ALIAS = [re.compile(r"\b([a-z][a-z -]{4,40}?)\s*\(\s*([a-z][a-z -]{4,40}?)\s*\)"),
-         re.compile(r"\b([a-z][a-z -]{4,40}?),?\s+(?:also (?:known as|called)|a\.k\.a\.|or)\s+([a-z][a-z -]{4,40}?)\b")]
+# "X (Y)" and "X, also known as Y". A bare "or" was tried and dropped: "alone or combination", "either alone
+# or combined", "80 years or older" are not a thing being named twice, and they outnumbered the real pairs.
+# The left side runs to 70 characters because "porcine reproductive and respiratory syndrome virus (PRRSV)"
+# was being clipped to "and respiratory syndrome virus".
+ALIAS = [re.compile(r"\b([a-z][a-z -]{4,70}?)\s*\(\s*([a-z][a-z/-]{2,40}?)\s*\)"),
+         re.compile(r"\b([a-z][a-z -]{4,70}?),?\s+(?:also (?:known as|called)|a\.k\.a\.)\s+([a-z][a-z -]{4,40}?)\b")]
 
 
 def read_abstracts(paths, limit=0):
@@ -108,7 +114,7 @@ def main():
                         pairs[(x, y)] += 1
         known = {w for ws in heads.values() for w in ws} | set(heads)
         with open(a.out, "w", encoding="utf-8") as f:
-            f.write("count\tphrase\tnamed_also\tin_table\n")
+            f.write("count\tphrase\tabbreviation\tin_table\n")
             for (x, y), n in pairs.most_common():
                 if n >= a.min_count:
                     f.write(f"{n}\t{x}\t{y}\t{'yes' if x in known or y in known else ''}\n")

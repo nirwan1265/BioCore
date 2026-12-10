@@ -993,7 +993,8 @@ def report_text(rows, meta):
               f"Read as: objective **{rd.get('objective')}**, main topic **{rd['topics'][0]}**" +
               (f" (searched as: {', '.join(rd['search_terms'])})" if rd.get("search_terms") else "") +
               (f", also {', '.join(rd['aspects'])}" if rd.get("aspects") else "") + f"; specifically: {rd.get('specific', '')}. "
-              f"Organism: {', '.join(rd.get('organism') or []) or 'none named'} ({r['organism_cards']} study paths; {r['organism_note']}).", ""]
+              f"Organism: {', '.join(n for n in (rd.get('organism') or []) if (n or '').strip()) or 'none named'}"
+              f" ({r['organism_cards']} study paths; {r['organism_note']}).", ""]
         if r.get("widened"):
             L += [f"*Few studies used the question's own words, so the search was widened to: {', '.join(r['widened'])}.*", ""]
         if not r["kept"]:

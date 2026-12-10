@@ -23,6 +23,14 @@ fix <- list(
   factors = list(list(name = "Ca2+", levels = list("1 mM Ca2+", "10 uM"), n_levels = 2))
 )
 
+# v4.31 adds these two: the simulators the route's own cards ask for, mapped by advisor/techniques.tsv
+# (simitall_field, simitall_value) onto the words simitall/inst/suite/simulators.tsv matches on.
+# Set WIRED=0 to see what the handoff did before v4.31.
+if (!identical(Sys.getenv("WIRED"), "0")) {
+  fix[["assays"]]            <- c("gwas", "rnaseq")
+  fix[["population.mating"]] <- "ril"
+}
+
 a <- studyforge_ask(question, fix = fix)
 spec <- a$spec
 cat("\n--- what Biodes made of it ---\n")
@@ -45,6 +53,10 @@ cat("\n--- the layout ---\n"); print(utils::head(book, 6))
 out <- file.path(tempdir(), "route_b")
 files <- write_design_package(book, spec, out)
 cat("\nwrote:", paste(basename(files), collapse = ", "), "\n")
+
+# which simulators this spec switches on, without simulating anything
+cat("\n--- simulators this spec asks for ---\n")
+print(simitall_routes(out))
 
 paths <- simitall_from_biodes(out)        # needs lme4; returns the files it wrote, not an object
 cat("\n--- what Simitall simulated ---\n")

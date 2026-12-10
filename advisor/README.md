@@ -116,7 +116,9 @@ Then the screen and `merge_relevance` (training/corpus/README.md), old and new j
 ### 03. Index (login node, CPU)
 
 ```bash
-$PY advisor/retrieve.py build --corpus $(ls -dt $BASE/advisor_index/corpus_v[0-9]* | head -1)
+# build takes --manifest and --candidates (what step 02 wrote) and --out, a directory that must not exist yet
+$PY advisor/retrieve.py build --manifest <corpus>/manifest.jsonl --candidates <corpus>/candidates.jsonl.gz \
+  --out $BASE/advisor_index/corpus_v3_$(date +%Y%m%d)
 ```
 
 ### 04. Abstracts of the new papers only
@@ -178,8 +180,12 @@ skipped silently.
 
 `export_cards.py` keeps each paper's **last** valid card, so the newest card files go last on the command line.
 
+`--index` is the stemmed corpus index, the same one the slurm files pick: the newest `corpus_v<N>*` under
+`advisor_index` (the directory holding `tf.npz`).
+
 ```bash
-$PY advisor/export_cards.py --out $BASE/advisor_pack \
+INDEX=$(ls -dt $BASE/advisor_index/corpus_v[0-9]* | head -1); echo "index: $INDEX"
+$PY advisor/export_cards.py --out $BASE/advisor_pack --index "$INDEX" \
   --paths $BASE/advisor_index/paths_all_*_relabeled.jsonl \
           $BASE/advisor_index/paths_all_v2_*_v3.jsonl \
           $BASE/advisor_index/paths_recard_v4_s*of16_v3.jsonl

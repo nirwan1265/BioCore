@@ -304,6 +304,23 @@ class P(unittest.TestCase):
                "aspects_uncovered": ["mapping population"]}
         self.assertIn("No study found works on the mapping population", "\n".join(advise.programme_lines(gap)))
 
+        # the draft takes its design from the study the route's own plan leans on, not from the study that merely
+        # covers the most topics: the two used to contradict each other on the same screen
+        def card(lay, unit, meas):
+            return {"organism": {"name": "maize"}, "outcome": {"measure": "cold tolerance", "verified": True},
+                    "techniques": {"layout": {"kind": lay, "verified": True, "links": {"studyforge": lay},
+                                              "allocation_unit": unit, "measured_unit": meas, "replication": ""},
+                                   "population": {}, "groups": {}, "assays": [], "analyses": []},
+                    "steps": []}
+        two = {"S2": card("crd", "replication", "seed"), "S4": card("rcbd", "pot", "seedling")}
+        ro = {"sids": ["S2", "S4"], "tids": [], "approach": "association_panel"}
+        fit = {"S2": (True, 3), "S4": (True, 2)}       # S2 covers more topics, S4 is the one the plan uses
+        d = advise.route_draft(ro, two, fit, ["maize"])["fields"]
+        self.assertEqual((d["design.chosen"], d["experimental_unit"]), ("crd", "replication"))
+        d = advise.route_draft(ro, two, fit, ["maize"], {"S4": 5})["fields"]
+        self.assertEqual((d["design.chosen"], d["experimental_unit"]), ("rcbd", "pot"))
+        self.assertEqual(d["measurement_unit"], "seedling")
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

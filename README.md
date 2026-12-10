@@ -9,6 +9,9 @@
 
 <p align="center"><img src="docs/app_steps.png" alt="The app: design, simulate, analyze" width="100%"></p>
 
+**Building or changing it?** [WORKFLOW.md](WORKFLOW.md) is the map of the whole system, and
+[advisor/README.md](advisor/README.md#runbook-papers-to-a-live-advisor) has the commands, step 01 to 13.
+
 ## Try it
 
 ```r

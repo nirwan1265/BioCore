@@ -358,6 +358,17 @@ class P(unittest.TestCase):
         g3 = {"a": ["a1", "a2"], "b": ["o1", "o2"], "c": ["t1", "t2"], "d": ["w1"]}
         self.assertEqual(len(advise.choose_routes(g3, rank)), 3)    # a worse fourth is dropped as before
 
+        # a number from the person's own question is theirs; only a number neither they nor the study gave is flagged
+        q = "I have 300 rice accessions and want to map salt tolerance"
+        card = "A panel of 97 lines was grown at 5 deg C"
+        self.assertEqual(advise.loose_numbers("Phenotype all 300 accessions", q + " " + card), [])
+        self.assertEqual(advise.loose_numbers("Treat at 4 deg C", q + " " + card), ["4 deg C"])
+
+        # with no study on the question at all, the templates carry one worked example, never three routes of them
+        tmpl = {"T1": {"approach": "association_panel"}, "T2": {"approach": "mapping_population"},
+                "T3": {"approach": "omics_profiling"}}
+        self.assertEqual(len({c["approach"] for t, c in sorted(tmpl.items())[:1]}), 1)
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

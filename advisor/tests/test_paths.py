@@ -580,3 +580,39 @@ class TestLabDraft(unittest.TestCase):
     def test_one_timepoint_is_not_a_factor(self):
         c = dict(self.CARD, steps=[{"step": "Collect at D10.5", "quote": "collected at D10.5"}])
         self.assertEqual(advise.route_draft({"sids": ["S1"], "tids": []}, {"S1": c})["factors"], [])
+
+
+class TestEffect(unittest.TestCase):
+    """cards v5: the magnitude and the spread a power calculation needs. A number nobody wrote is the one error
+    here that cannot be caught downstream, so every number must appear in a quote that is the paper's own."""
+
+    SRC = ("Grain yield fell 23% under drought (4.82 +/- 0.63 vs 6.26 +/- 0.51 t/ha, n = 4 plots per treatment). "
+           "Plants were grown at 25 +/- 2 deg C in 50 mM Tris-HCl buffer.")
+    GOOD = {"value": "23", "unit": "%", "basis": "percent", "spread": "0.63", "spread_kind": "sd",
+            "n_per_group": "4", "baseline": "6.26",
+            "quote": "Grain yield fell 23% under drought (4.82 +/- 0.63 vs 6.26 +/- 0.51 t/ha, n = 4 plots per treatment)."}
+
+    def test_an_effect_the_paper_states_is_kept_whole(self):
+        e = paths.verify_effect(self.GOOD, self.SRC)
+        self.assertTrue(e["verified"])
+        self.assertEqual((e["value"], e["spread"], e["baseline"], e["n_per_group"]), ("23", "0.63", "6.26", "4"))
+
+    def test_a_number_not_in_the_quote_is_cleared(self):
+        e = paths.verify_effect(dict(self.GOOD, value="37", spread="1.9"), self.SRC)
+        self.assertEqual((e["value"], e["spread"]), ("", ""))
+        self.assertEqual((e["baseline"], e["n_per_group"]), ("6.26", "4"))   # the real ones survive
+
+    def test_a_quote_the_paper_does_not_contain_clears_everything(self):
+        e = paths.verify_effect(dict(self.GOOD, quote="Yield was devastated by drought."), self.SRC)
+        self.assertFalse(e["verified"])
+        self.assertEqual([e[k] for k in ("value", "spread", "baseline", "n_per_group")], ["", "", "", ""])
+
+    def test_no_effect_stated_is_not_an_effect(self):
+        e = paths.verify_effect({"value": "", "spread": "", "baseline": "", "n_per_group": "", "quote": ""}, self.SRC)
+        self.assertFalse(e["verified"])
+
+    def test_the_schema_requires_every_effect_field(self):
+        eff = paths.PATH_SCHEMA["properties"]["outcome"]["properties"]["effect"]
+        self.assertEqual(set(eff["required"]),
+                         {"value", "unit", "basis", "spread", "spread_kind", "n_per_group", "baseline", "quote"})
+        self.assertFalse(eff["additionalProperties"])     # xgrammar: the decoder may invent no field

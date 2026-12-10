@@ -1,4 +1,4 @@
-"""Study paths (cards v4: groups added; v3 added techniques; v2 added organism and genes): one card per paper, start -> steps -> outcome, every part quoted from that paper.
+"""Study paths (cards v5: outcome.effect added, and measure is now the quantity rather than the finding; v4 added groups; v3 techniques; v2 organism and genes): one card per paper, start -> steps -> outcome, every part quoted from that paper.
 
 A path card is what one study did, in order, so an answer can show a design that really existed instead of one
 assembled from scattered passages:
@@ -8,8 +8,9 @@ assembled from scattered passages:
   start      the starting material, with a quote
   steps      what was done, in order (crossing, selection, generations, treatments and their levels, setting,
              layout and replication, measurements, analysis), each with a quote
-  outcome    what was found: the measure, its direction (increased, decreased, no change, mixed, identified) and
-             a quote, normally from the abstract
+  outcome    what was found: the measure (the quantity measured -- grain yield, root length -- never the
+             finding), its direction (increased, decreased, no change, mixed, identified), the effect (how big
+             the difference was and how much it varied) and a quote, normally from the abstract
 The pinned 72B writes the card from the title, abstract and methods text under a JSON schema; code then checks
 every quote word for word (whitespace ignored; a drifted ending is cut, see answer.verified_quote) against that
 paper's own text. A step whose quote fails is dropped; a start or outcome whose quote fails is kept but marked
@@ -22,7 +23,7 @@ kept, marked unverified, and gets no links.
     python advisor/paths.py --index INDEX_DIR --abstracts ABSTRACTS.jsonl --out $BASE/advisor_index/paths_maize_<job>.jsonl
 The output is never overwritten.
 """
-import argparse, json, os, sys, time
+import argparse, json, os, re, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, retrieve  # noqa: E402
@@ -98,6 +99,37 @@ TECH_SCHEMA = {
         "analyses": {"type": "array", "maxItems": 6, "items": _item("analysis", {"software": {"type": "string", "maxLength": 60}})},
     },
 }
+# How big the result was and how much it varied: the two numbers a power calculation needs, and the two the cards
+# have never carried. direction says "decreased" with no magnitude, so Biodes reaches Simitall with
+# power.minimum_detectable_difference and power.residual_sd unset and every simulated outcome uses a default
+# intercept and a default spread. A count over 53,981 v4 cards found these present as loose text in under 1% of
+# them, and almost every apparent match was a growth-chamber temperature (25 +/- 2 deg C), a starting body weight
+# (200 +/- 20 g) or a reagent concentration (50 mM Tris-HCl), because the reader was asked for methods and method
+# sentences hold exactly those. They are asked for here instead.
+#
+# Of the two, the spread is the one worth taking from a paper: a residual SD for a trait in an organism is a
+# nuisance parameter that transfers between studies. The magnitude does not transfer the same way -- the
+# difference a researcher needs to detect is theirs to choose, not one another lab happened to observe -- so it is
+# recorded as evidence, never used as a minimum detectable difference without being said aloud.
+#
+# Numbers stay strings: the paper's own notation is kept ("1.5", "23", "4.82"), nothing is converted, and a
+# constrained decoder is not asked to produce a number where the text may have none.
+_NUM = {"type": "string", "maxLength": 24}
+EFFECT_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": ["value", "unit", "basis", "spread", "spread_kind", "n_per_group", "baseline", "quote"],
+    "properties": {
+        "value": _NUM,                                     # the size of the difference, "" when none is stated
+        "unit": {"type": "string", "maxLength": 24},       # t/ha, g, cm, %, fold; "" when none
+        "basis": {"enum": ["absolute", "percent", "fold", "not_stated"]},
+        "spread": _NUM,                                    # the number after +/- or in (SD = x)
+        "spread_kind": {"enum": ["sd", "se", "ci95", "iqr", "range", "not_stated"]},
+        "n_per_group": _NUM,                               # units behind that number, when the sentence says
+        "baseline": _NUM,                                  # the control's value, so a percent can be made absolute
+        "quote": Q,                                        # the sentence the numbers were copied from
+    },
+}
+
 PATH_SCHEMA = {
     "type": "object", "additionalProperties": False,
     "required": ["organism", "objective", "approach", "topic", "start", "steps", "setting", "genes", "techniques", "outcome"],
@@ -117,9 +149,11 @@ PATH_SCHEMA = {
             "type": "object", "additionalProperties": False, "required": ["step", "quote"],
             "properties": {"step": {"type": "string", "maxLength": 200}, "quote": Q}}},
         "setting": {"enum": SETTINGS},
-        "outcome": {"type": "object", "additionalProperties": False, "required": ["measure", "direction", "what", "quote"],
+        "outcome": {"type": "object", "additionalProperties": False,
+                    "required": ["measure", "direction", "what", "effect", "quote"],
                     "properties": {"measure": {"type": "string", "maxLength": 80}, "direction": {"enum": DIRECTIONS},
-                                   "what": {"type": "string", "maxLength": 250}, "quote": Q}}},
+                                   "what": {"type": "string", "maxLength": 250},
+                                   "effect": EFFECT_SCHEMA, "quote": Q}}},
 }
 SYSTEM = (
     "You turn one published study into its path: what it started from, what it did in order, and what it found. "
@@ -163,14 +197,52 @@ SYSTEM = (
     + "; ".join(f"{v} = {d}" for v, d, _ in TECH["analysis"]) + "), with the method and software as written. "
     "name is the technique in the paper's words; each has the exact words that show it; use not_stated, "
     "not_applicable or empty lists when the text does not say. "
-    "outcome: what the study found for its main measure, with the direction and the exact words, usually from the "
-    "abstract; direction not_stated if the text gives no result. Every quote is the shortest exact words (under 200 "
+    "outcome: what the study found for its main measure, usually from the abstract. measure is the QUANTITY that "
+    "was measured and nothing else: a noun a researcher could put on a column header (grain yield, root length, "
+    "ion uptake rate, days to flowering). It is never a sentence and never the finding -- 'Ca2+ deficiency "
+    "decreased root Ca' is a finding, and its measure is 'root Ca concentration'. The finding goes in what, with "
+    "the direction; direction not_stated if the text gives no result. "
+    "effect: how big the difference was and how much it varied, copied from a sentence that reports a result -- "
+    "'yield fell 23% (4.82 +/- 0.63 vs 6.26 +/- 0.51 t/ha, n = 4)' gives value 23, basis percent, baseline 6.26, "
+    "spread 0.63, spread_kind sd, n_per_group 4. Take these ONLY from a sentence reporting what was found. A "
+    "growing condition (25 +/- 2 deg C, 16 h photoperiod), a starting body weight (200 +/- 20 g), a reagent "
+    "concentration (50 mM Tris-HCl, 0.8% agarose) and a plot size are not effects: leave every field empty or "
+    "not_stated for those, which is the right answer for most papers. The effect quote is the sentence the "
+    "numbers came from, and is empty when there are none. "
+    "Every quote is the shortest exact words (under 200 "
     "characters) copied from the title, abstract or methods given; never write 'not stated' as a quote.")
 
 
 def text_of(paper, abstract, limit=24000):
     methods = retrieve.read_text(paper["path"])[:limit]
     return f"Title: {paper['title']}\n\nAbstract: {abstract or '(none)'}\n\nMethods: {methods}"
+
+
+def verify_effect(effect, source):
+    """An effect kept only where the paper really writes it. Its quote must be in the paper, and every number the
+    model reported (value, spread, baseline, n_per_group) must appear in that quote: a magnitude nobody wrote is
+    the one error here that cannot be spotted downstream, because a plausible number with a plausible sentence
+    beside it looks exactly like a real one. A number that fails is cleared and the rest of the effect is kept.
+
+    Returns the effect with "verified": whether its quote is the paper's own and at least one number survived.
+    """
+    e = dict(effect or {})
+    v = answer.verified_quote(e.get("quote", ""), source)
+    e["quote"] = v or ""
+    if not v:
+        for k in ("value", "spread", "baseline", "n_per_group"):
+            e[k] = ""
+        e["verified"] = False
+        return e
+    digits = re.sub(r"[^0-9.]+", " ", v)
+    shown = set(digits.split())
+    for k in ("value", "spread", "baseline", "n_per_group"):
+        n = (e.get(k) or "").strip().lstrip("+-")
+        # "4.82" is in the quote; so is "23" inside "23%". A bare number not in the sentence was not read off it.
+        if n and n not in shown and n not in v:
+            e[k] = ""
+    e["verified"] = any((e.get(k) or "").strip() for k in ("value", "spread", "baseline", "n_per_group"))
+    return e
 
 
 def verify(card, source):
@@ -188,6 +260,8 @@ def verify(card, source):
     out["steps"] = steps
     v = answer.verified_quote(card["outcome"].get("quote"), source)
     out["outcome"] = dict(card["outcome"], quote=v or card["outcome"].get("quote"), verified=v is not None)
+    if "effect" in card.get("outcome", {}):
+        out["outcome"]["effect"] = verify_effect(card["outcome"]["effect"], source)
     if "organism" in card:
         v = answer.verified_quote(card["organism"].get("quote"), source)
         out["organism"] = dict(card["organism"], verified=v is not None)

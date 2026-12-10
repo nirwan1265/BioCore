@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.18"  # v4.18: method templates (studies of another topic) no longer donate biology to a route's four lines, only method, so "what is read out" stopped answering a cold question with kernel row number; a time inside a growing condition is not a sampling time (rules.tsv time_condition: a photoperiod is how the material was grown), which also lets the real duration in the same sentence through; cards show the groups they compared. v4.17: routes are judged stages of one study (one route's readout is the next one's material, shown in order with the gate each stage has to clear) or alternatives to pick between, so nothing invites running competing designs in parallel on one budget. v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.19"  # v4.19: a route says when the papers recorded almost none of its design (fewer than two of the four lines, no unit/replicates/layout, or no step of its own that is not optional) and sorts after the fuller ones, so a route that is nearly all Biodes defaults is not read as the equal of one built from a whole design. v4.18: method templates (studies of another topic) no longer donate biology to a route's four lines, only method, so "what is read out" stopped answering a cold question with kernel row number; a time inside a growing condition is not a sampling time (rules.tsv time_condition: a photoperiod is how the material was grown), which also lets the real duration in the same sentence through; cards show the groups they compared. v4.17: routes are judged stages of one study (one route's readout is the next one's material, shown in order with the gate each stage has to clear) or alternatives to pick between, so nothing invites running competing designs in parallel on one budget. v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -825,6 +825,13 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
     for (st, s, _), t in zip(again, be.run([j for _, _, j in again])):
         if not st["from"] and (answer.parse(t) or {}).get("in_path"):
             st["from"] = [s]          # the first path of the route that really has it
+    # how much of each route the papers really recorded, and the thin ones last: the relation pass below stores
+    # route positions, so the order has to be settled before it runs
+    for r in rows:
+        by = {**{k["sid"]: k["card"] for k in r["kept"]}, **r.get("template_ids", {})}
+        for ro in r.get("routes") or []:
+            ro["evidence"] = route_evidence(ro, by)
+        (r.get("routes") or []).sort(key=lambda ro: bool(ro["evidence"]["thin"]))
     # routes are either stages of one study (one route's readout is the next one's material) or alternatives the
     # researcher picks between. Offering to combine alternatives would propose a study nobody should run, and one
     # budget split across them underpowers every one, so the relation is judged before anything is offered.
@@ -1001,6 +1008,37 @@ def route_shape(route, by, draft=None):
     return out
 
 
+def route_evidence(route, by):
+    """How much of this route's design the papers actually recorded. Not a verdict on the science: a route can rest
+    on an excellent paper that simply never states its layout. It separates a route Biodes can start from a route
+    that would be almost entirely Biodes's defaults, so two routes shown side by side are not read as equally well
+    supported. Every count is of fields already computed, so nothing here is judged a second time."""
+    dr = route.get("draft") or {}
+    # the response is set for every route that has any outcome at all, so it says nothing about the design
+    fields = [k for k in (dr.get("fields") or {}) if k != "primary_outcome.name"]
+    steps = ((route.get("plan") or {}).get("steps")) or []
+    own = [st for st in steps if st.get("serves", True)
+           and [x for x in st.get("from") or [] if not x.startswith("T")]]
+    why = []
+    if len(route.get("shape") or []) < 2:
+        why.append("the papers record fewer than two of the four things a design settles")
+    if not fields:
+        why.append("no study on it states a unit, a replicate count or a layout")
+    if not own:
+        why.append("no step on it comes from a study of this topic that is not optional")
+    return {"lines": len(route.get("shape") or []), "fields": len(fields), "own_steps": len(own),
+            "steps": len(steps), "thin": why}
+
+
+def evidence_lines(ev):
+    """Said once, under the four lines, when a route is mostly defaults: the alternative is a reader taking it for
+    the equal of a route built from a study that recorded its whole design."""
+    if not (ev or {}).get("thin"):
+        return []
+    return [f"*Thin route: {'; '.join(ev['thin'])}. Most of the design below would be Biodes's own defaults rather "
+            f"than anything a study did, so weigh it against the fuller routes above.*", ""]
+
+
 def shape_brief(ro):
     """A route's four lines as plain text, for the judge that decides whether two routes are stages or alternatives."""
     return "\n".join(f"{x['label']}: " + "; ".join(x["values"]) for x in ro.get("shape") or []) or "(nothing recorded)"
@@ -1065,6 +1103,7 @@ def route_lines(r):
         based = ", ".join(route["sids"]) or "method templates " + ", ".join(route["tids"])
         L += [f"**Route {chr(65 + n)}: {route['approach'].replace('_', ' ')}** (based on {based})", ""]
         L += shape_lines(route.get("shape") or [])
+        L += evidence_lines(route.get("evidence"))
         for k, st in enumerate(route["plan"]["steps"], 1):
             src = ", ".join(f"{s} ({ids[s]}{', method template' if s.startswith('T') else ''})" for s in st["from"]) or "BioCore's suggestion"
             L += [f"{k}. {st['step']} *({src})*" + ("" if st.get("serves", True) else " — *optional: serves the cited study's own aim more than your question*")]

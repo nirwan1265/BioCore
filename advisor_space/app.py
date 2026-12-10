@@ -56,6 +56,8 @@ def route_summary(r, ro):
     cite = lambda xs: ", ".join(f"{x} {ids.get(x, '')}".strip() for x in xs)
     return {"approach": ro["approach"], "based_on": cite(ro["sids"] or ro["tids"]), "templates_only": not ro["sids"],
             "steps": [s["step"] for s in ro["plan"]["steps"]],
+            # how much of the design the papers recorded: thin says most of it would be Biodes's defaults
+            "evidence": ro.get("evidence") or {},
             # the four things a design settles, each from the route's own cards, so two routes can be told apart
             "shape": [{"label": x["label"], "values": x["values"], "source": cite(x["from"])} for x in ro.get("shape") or []],
             "draft": {"fields": dr.get("fields", {}), "sources": {k: cite(v) for k, v in dr.get("sources", {}).items()},

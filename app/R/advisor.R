@@ -53,12 +53,15 @@ advisor_ui <- function(st) {
   routes <- st$summary$routes %||% list()
   route_tab <- function(i) {
     ro <- routes[[i]]
-    nav_panel(sprintf("Route %s: %s", LETTERS[i], gsub("_", " ", ro$approach)), value = paste0("route_", i),
+    thin <- length(ro$evidence$thin %||% list()) > 0
+    nav_panel(sprintf("Route %s: %s%s", LETTERS[i], gsub("_", " ", ro$approach), if (thin) " (thin)" else ""),
+              value = paste0("route_", i),
       div(class = "route-pane",
           div(class = "route-go",
               actionButton(paste0("design_route_", i), "Design this experiment", class = "btn-primary route-design"),
               span(class = "small text-muted",
-                   if (isTRUE(ro$templates_only)) "Biodes starts from these method templates' layout and units; edit anything."
+                   if (thin) "The papers record almost no design for this route, so Biodes would start mostly from its own defaults."
+                   else if (isTRUE(ro$templates_only)) "Biodes starts from these method templates' layout and units; edit anything."
                    else "Biodes starts from these studies' layout, replicates, units, response and factors; edit anything.")),
           shiny::markdown(ro$markdown %||% "")))
   }
@@ -89,7 +92,8 @@ sim_routes_ui <- function(st, current) {
     ro <- routes[[i]]
     here <- identical(current, i)
     div(class = if (here) "sim-route here" else "sim-route",
-        div(class = "sim-route-name", sprintf("Route %s: %s", LETTERS[i], gsub("_", " ", ro$approach))),
+        div(class = "sim-route-name", sprintf("Route %s: %s%s", LETTERS[i], gsub("_", " ", ro$approach),
+                                              if (length(ro$evidence$thin %||% list())) " (thin)" else "")),
         div(class = "small text-muted mb-2", sprintf("from %s", ro$based_on %||% "the studies")),
         # the four lines say what separates this route from the others far faster than its plan does; the steps are
         # the fallback for a route whose studies record none of the four

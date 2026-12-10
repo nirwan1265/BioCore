@@ -250,6 +250,23 @@ class P(unittest.TestCase):
         self.assertIn("    - Compared: cold vs control",
                       advise.technique_lines(tby["S1"]["techniques"]))
 
+        # a route the papers barely describe is marked, not shown as the equal of one built from a whole design
+        full = {"shape": [1, 2, 3], "draft": {"fields": {"design.layout": "alpha", "design.reps": "2",
+                                                         "experimental_unit": "plot", "primary_outcome.name": "cold"}},
+                "plan": {"steps": [{"from": ["S1"], "serves": True}, {"from": ["T2"], "serves": True}]}}
+        self.assertEqual(advise.route_evidence(full, {})["thin"], [])
+        self.assertEqual(advise.evidence_lines(advise.route_evidence(full, {})), [])
+        bare = {"shape": [1, 2], "draft": {"fields": {"primary_outcome.name": "cold"}},
+                "plan": {"steps": [{"from": ["S5"], "serves": False},      # optional: the cited study's own aim
+                                   {"from": ["T2"], "serves": True},       # a template, not a study of this topic
+                                   {"from": [], "serves": True}]}}         # BioCore's own suggestion
+        ev = advise.route_evidence(bare, {})
+        self.assertEqual((ev["fields"], ev["own_steps"], ev["steps"]), (0, 0, 3))
+        self.assertEqual(len(ev["thin"]), 2)                               # no design field, no step of its own
+        self.assertIn("Thin route", advise.evidence_lines(ev)[0])
+        # one line short of the four is thin on its own, even with a design behind it
+        self.assertIn("fewer than two", advise.route_evidence(dict(full, shape=[1]), {})["thin"][0])
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

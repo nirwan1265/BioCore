@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import answer, gemini, retrieve, traits  # noqa: E402
 from paths import OBJECTIVES  # noqa: E402
 
-VERSION = "paths_v4.22"  # v4.22: the design draft is read from the studies the route's own plan cites, before the ones that merely cover more of the question's topics, so a route no longer prints a layout and a unit that contradict its own steps a line above them. v4.21: a route says when no study on it works on a part of the question (GWAS, mapping population) that another route's studies do, and sinks below the routes that can answer it; read from the aspect coverage the judge already recorded per card, so no word of the question is matched against a paper. v4.20: a plan step may only cite paths of its own route (a step was citing a study listed under another route, which that route's own tab never shows); how long the material was grown, and its age in days, are conditions rather than sampling times (rules.tsv time_condition). v4.19: a route says when the papers recorded almost none of its design (fewer than two of the four lines, no unit/replicates/layout, or no step of its own that is not optional) and sorts after the fuller ones, so a route that is nearly all Biodes defaults is not read as the equal of one built from a whole design. v4.18: method templates (studies of another topic) no longer donate biology to a route's four lines, only method, so "what is read out" stopped answering a cold question with kernel row number; a time inside a growing condition is not a sampling time (rules.tsv time_condition: a photoperiod is how the material was grown), which also lets the real duration in the same sentence through; cards show the groups they compared. v4.17: routes are judged stages of one study (one route's readout is the next one's material, shown in order with the gate each stage has to clear) or alternatives to pick between, so nothing invites running competing designs in parallel on one budget. v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
+VERSION = "paths_v4.23"  # v4.23: a number a plan step states with a unit is checked against the study it cites and flagged when that study never gave it (a written step can finish "cold treatment" with 4 deg C for 7 days where the paper said 5 deg C and no duration); and a route that ties the last shown one on fit is no longer cut by the three-route cap for having fewer papers, which was losing a mapping population the question asked for. v4.22: the design draft is read from the studies the route's own plan cites, before the ones that merely cover more of the question's topics, so a route no longer prints a layout and a unit that contradict its own steps a line above them. v4.21: a route says when no study on it works on a part of the question (GWAS, mapping population) that another route's studies do, and sinks below the routes that can answer it; read from the aspect coverage the judge already recorded per card, so no word of the question is matched against a paper. v4.20: a plan step may only cite paths of its own route (a step was citing a study listed under another route, which that route's own tab never shows); how long the material was grown, and its age in days, are conditions rather than sampling times (rules.tsv time_condition). v4.19: a route says when the papers recorded almost none of its design (fewer than two of the four lines, no unit/replicates/layout, or no step of its own that is not optional) and sorts after the fuller ones, so a route that is nearly all Biodes defaults is not read as the equal of one built from a whole design. v4.18: method templates (studies of another topic) no longer donate biology to a route's four lines, only method, so "what is read out" stopped answering a cold question with kernel row number; a time inside a growing condition is not a sampling time (rules.tsv time_condition: a photoperiod is how the material was grown), which also lets the real duration in the same sentence through; cards show the groups they compared. v4.17: routes are judged stages of one study (one route's readout is the next one's material, shown in order with the gate each stage has to clear) or alternatives to pick between, so nothing invites running competing designs in parallel on one budget. v4.16: each route opens with the four things a design settles -- what is varied, what it is run on, how it is measured, what is read out -- read off that route's own cards (groups, population, assays, outcome), one contrast per study, with any of the four no card supports left out. v4.15: a plan step the model attributed to the wrong path is checked against the route's other paths before being called BioCore's own suggestion, so a real step keeps the paper that has it. v4.14: widening names only the terms this organism's own papers use, so a plant question no longer reports animal wording (cold -> shivering response) it could never have matched. v4.13: a question that fits none of the objectives (what should I measure, which phenotypes go with this assay) no longer requires cards to share an objective no card can have: the main topic carries the answer. v4.12: reads cards v4 "groups" (what a study compared, how many units per group, what one unit is), which is the only design a bench or animal study records. v4.11: each route says which design fields no study of it states, since Biodes falls back to its own defaults for those and two silent routes otherwise produce the same design. v4.10: a list of times carries its unit once at the end ("0, 24 and 48 h"), so every time in it is read, not only the last pair. v4.9: only studies on the question's own organism fill the design draft (a cow trial no longer tells a mouse question its unit is a cow), and a sampling time is marked a time factor, not a treatment. v4.8: the draft also reads the experimental unit, the measured unit and the replicate count from the steps when no card states them, each checked against its path. v4.7: a start whose quote is not in the paper is left out instead of flagged; every model-written line cleaned of stray script; the draft reads studies best-fitting first and falls back to the recorded population for the experimental unit
 # methods steps); one plan per route (approach); plan steps must carry a concrete value; questions asking for a number
 # get the numbers the studies report, with checked quotes. v3: main topic required; groups by approach and direction; the plan uses method templates. Was v2: templates shown
 READ_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["organism", "objective", "also_objective", "main_topic", "search_terms", "aspects", "specific", "asks_for_value"],
@@ -388,6 +388,25 @@ def core_text(c):
     o, st = c.get("outcome", {}), c.get("start", {})
     return " ".join([c.get("title", ""), c.get("topic", ""), st.get("what", ""), st.get("quote", ""),
                      o.get("measure", ""), o.get("what", ""), o.get("quote", "")])
+
+
+# a number the model wrote with a unit ("4 deg C", "7 days", "250 mg"): the dangerous part of a written step,
+# because a wrong one reads exactly like a right one
+STEP_NUM_RE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(?:\u00b0\s*[CF]\b|deg\s*[CF]\b|%|[a-zA-Z]{1,12}\b)")
+
+
+def loose_numbers(step, text):
+    """The numbers a plan step states with a unit that its own cited study never states. The step itself is written
+    by the model, not quoted, so it can finish "low-temperature stress treatment" with the values that sentence
+    usually ends with (4 deg C, 7 days) while the paper said 5 deg C and never gave a duration. The judge cannot
+    catch this: it is asked whether the study contains the step, and it does. So the numbers are checked one by
+    one against the study's own words, which is the same standard every quote on a card already had to meet."""
+    out = []
+    for m in STEP_NUM_RE.finditer(step or ""):
+        n = m.group(1)
+        if not re.search(r"(?<![\d.])" + re.escape(n) + r"(?![\d.])", text or ""):
+            out.append(m.group(0).strip())
+    return list(dict.fromkeys(out))
 
 
 def all_text(c):
@@ -760,7 +779,7 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
         # routes in order of how well their studies fit the question (the specific thing asked, then the topics
         # covered), then by number of studies
         rank = lambda sids: (-max((fit[x][0] for x in sids), default=False), -max((fit[x][1] for x in sids), default=0), -len(sids))
-        for appr, sids in sorted(groups.items(), key=lambda x: rank(x[1]))[:3]:
+        for appr, sids in choose_routes(groups, rank):
             tids = [t for t, c in r["template_ids"].items() if c["approach"] == appr] or list(r["template_ids"])
             r["routes"].append({"approach": appr, "sids": sids, "tids": tids, "question": r["question"]})
         by = {**{k["sid"]: k["card"] for k in r["kept"]}, **r["template_ids"]}
@@ -844,6 +863,12 @@ def answer_all(qs, cards, corpus_ix, be, n_pool=40, n_keep=10, n_widen=3):
     for (st, s, _), t in zip(again, be.run([j for _, _, j in again])):
         if not st["from"] and (answer.parse(t) or {}).get("in_path"):
             st["from"] = [s]          # the first path of the route that really has it
+    # a written step can state a number its own study never gave; checked against the study it cites, as every
+    # quote on a card already is
+    for (_, route, _, by) in plan_jobs:
+        for st in route["plan"]["steps"]:
+            text = " ".join(all_text(by[x]) for x in st["from"] if x in by)
+            st["loose"] = loose_numbers(st.get("step", ""), text) if st["from"] else []
     # how much of each route the papers really recorded, and the thin ones last: the relation pass below stores
     # route positions, so the order has to be settled before it runs
     for r in rows:
@@ -982,6 +1007,19 @@ def draft_lines(route, ids):
         out += ["", f"*No study on this route is on the organism you asked about: these values describe work in "
                     f"{dr['other_organism']}, so check the unit and the numbers before using them.*"]
     return out
+
+
+def choose_routes(groups, rank, keep=3, ceiling=4):
+    """The routes to show, best fit first. The number of studies in a group only orders the routes; it must not
+    decide which ones exist. A question that named a mapping population found one, kept it, and then lost it to
+    the cap because its group held one paper and the others held two, though it fitted the question exactly as
+    well. So a group that ties the last one shown on fit is kept too, up to a ceiling."""
+    ordered = sorted(groups.items(), key=lambda x: rank(x[1]))
+    chosen = ordered[:keep]
+    if chosen and len(ordered) > keep:
+        tie = rank(chosen[-1][1])[:2]
+        chosen = chosen + [g for g in ordered[keep:ceiling] if rank(g[1])[:2] == tie]
+    return chosen
 
 
 def route_shape(route, by, draft=None):
@@ -1162,7 +1200,8 @@ def route_lines(r):
         L += aspect_lines(route)
         for k, st in enumerate(route["plan"]["steps"], 1):
             src = ", ".join(f"{s} ({ids[s]}{', method template' if s.startswith('T') else ''})" for s in st["from"]) or "BioCore's suggestion"
-            L += [f"{k}. {st['step']} *({src})*" + ("" if st.get("serves", True) else " — *optional: serves the cited study's own aim more than your question*")]
+            L += [f"{k}. {st['step']} *({src})*" + ("" if st.get("serves", True) else " — *optional: serves the cited study's own aim more than your question*")
+                  + (f" — *{', '.join(st['loose'])}: not in the cited study, so BioCore wrote it; check it*" if st.get("loose") else "")]
         if not route["plan"]["steps"]:
             L += ["(no concrete step could be drawn from these studies)"]
         L += draft_lines(route, ids)

@@ -331,6 +331,33 @@ class P(unittest.TestCase):
         wide["properties"]["steps"] = dict(wide["properties"]["steps"], maxItems=16)
         self.assertGreater(b(wide), b(advise.PLAN_SCHEMA))   # raising a limit raises its budget with it
 
+        # a step may name a number its cited study never gave: the judge says yes because the study does contain
+        # the step, so each number with a unit is checked against the study's own words
+        src = ("Upon reaching the triloba phase (10-12 days), samples went to the incubator for low-temperature "
+               "stress at 5 deg C. Each pot contained 10 seedlings, replicated three times.")
+        self.assertEqual(advise.loose_numbers("Low-temperature stress treatment (4 deg C for 7 days)", src),
+                         ["4 deg C", "7 days"])
+        self.assertEqual(advise.loose_numbers("Low-temperature stress treatment at 5 deg C", src), [])
+        self.assertEqual(advise.loose_numbers("Each pot holds 10 seedlings", src), [])
+        self.assertEqual(advise.loose_numbers("Score leaf necrosis on every plant", src), [])   # no numbers at all
+        self.assertEqual(advise.loose_numbers("Use 10-12 day old seedlings", src), [])          # a range is kept whole
+
+        # the number of studies orders the routes; it must not decide which exist. A mapping-population route of
+        # one paper tied the others on fit and was being cut by the cap on a question that asked for one.
+        fit = {"a1": (True, 3), "a2": (True, 3), "o1": (True, 3), "o2": (True, 3),
+               "t1": (True, 3), "t2": (True, 3), "m1": (True, 3), "w1": (False, 1)}
+        rank = lambda sids: (-max(fit[x][0] for x in sids), -max(fit[x][1] for x in sids), -len(sids))
+        g = {"association_panel": ["a1", "a2"], "omics": ["o1", "o2"], "treatment_trial": ["t1", "t2"],
+             "mapping_population": ["m1"]}
+        self.assertIn("mapping_population", [a for a, _ in advise.choose_routes(g, rank)])
+        g2 = dict(g, weak=["w1"])                     # a worse-fitting fifth group is still cut
+        got = [a for a, _ in advise.choose_routes(g2, rank)]
+        self.assertIn("mapping_population", got)
+        self.assertNotIn("weak", got)
+        self.assertLessEqual(len(got), 4)             # never more than the ceiling
+        g3 = {"a": ["a1", "a2"], "b": ["o1", "o2"], "c": ["t1", "t2"], "d": ["w1"]}
+        self.assertEqual(len(advise.choose_routes(g3, rank)), 3)    # a worse fourth is dropped as before
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

@@ -400,6 +400,18 @@ class P(unittest.TestCase):
             self.assertIn("low temperature", advise.topic_terms_for("cold susceptibility"))
             self.assertIn("water deficit", advise.topic_terms_for("drought tolerance"))
 
+        # a measure or assay is a name under a schema limit of 80, so a sentence comes back clipped mid-word
+        # and is left out of the four lines rather than crowding out the real names beside it
+        self.assertTrue(advise.is_name("RNA-seq"))
+        self.assertTrue(advise.is_name("specific root respiration (root respiration rate per length of root)"))
+        self.assertFalse(advise.is_name("Plant biomass, root architecture, phosphate concentration, and content were qu"))
+        self.assertFalse(advise.is_name(""))
+        by = {"S1": {"outcome": {"measure": "grain yield", "verified": True},
+                     "techniques": {"assays": [{"name": "RNA-seq"},
+                                               {"name": "mRNA-seq libraries were prepared using NEBNext Ultra II RNA Library Prep Kit for"}]}}}
+        sh = {x["label"]: x["values"] for x in advise.route_shape({"sids": ["S1"], "tids": []}, by)}
+        self.assertEqual(sh["How it is measured"], ["RNA-seq"])
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

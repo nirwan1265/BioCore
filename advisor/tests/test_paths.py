@@ -321,6 +321,16 @@ class P(unittest.TestCase):
         self.assertEqual((d["design.chosen"], d["experimental_unit"]), ("rcbd", "pot"))
         self.assertEqual(d["measurement_unit"], "seedling")
 
+        # a schema's answer budget comes from the schema: the plan allows eight steps of 250 characters, so the
+        # old flat 250 tokens cut it off mid-JSON and the answer was thrown away
+        b = advise.answer.Teacher.budget
+        self.assertGreater(b(advise.PLAN_SCHEMA), 1000)
+        self.assertLess(b(advise.STEP_SCHEMA), 100)          # three booleans need almost nothing
+        wide = dict(advise.PLAN_SCHEMA)
+        wide["properties"] = dict(wide["properties"])
+        wide["properties"]["steps"] = dict(wide["properties"]["steps"], maxItems=16)
+        self.assertGreater(b(wide), b(advise.PLAN_SCHEMA))   # raising a limit raises its budget with it
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

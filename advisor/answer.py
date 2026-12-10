@@ -345,6 +345,22 @@ class Teacher:
         self.params = {id(SCHEMA): mk(SCHEMA, 2000), id(READ_SCHEMA): mk(READ_SCHEMA, 150),
                        id(CLAIM_SCHEMA): mk(CLAIM_SCHEMA, 20), id(SUGG_SCHEMA): mk(SUGG_SCHEMA, 30), id(OPTION_SCHEMA): mk(OPTION_SCHEMA, 80)}
 
+    @staticmethod
+    def budget(sc):
+        """How many tokens the largest answer a schema allows needs, read from the schema's own limits. Every
+        schema this backend did not already know used to get 250 tokens, so a plan of eight steps was cut off
+        mid-JSON and thrown away: four of six answers in one advisor run. Counted from the schema rather than
+        listed per schema, so a new field or a raised maxItems carries its own budget with it. About three
+        characters to the token, plus what JSON spends on keys, quotes and commas."""
+        t = sc.get("type")
+        if t == "object":
+            return 2 + sum(len(k) // 3 + 3 + Teacher.budget(v) for k, v in (sc.get("properties") or {}).items())
+        if t == "array":
+            return 2 + sc.get("maxItems", 8) * (Teacher.budget(sc.get("items") or {}) + 1)
+        if t == "string":
+            return sc.get("maxLength", 60) // 3 + 2
+        return 4
+
     def fit(self, sy, us, max_tokens):
         """The chat, with the end of the user text cut so that prompt + answer fit the context (a few papers are
         longer in tokens than the character limit allows). Returns (chat, cut tokens)."""
@@ -362,7 +378,7 @@ class Teacher:
             return []
         for _, _, sc in jobs:
             if id(sc) not in self.params:
-                self.params[id(sc)] = self._mk(sc, 250)
+                self.params[id(sc)] = self._mk(sc, max(250, min(2000, int(self.budget(sc) * 1.2))))
         fitted = [self.fit(sy, us, self.params[id(sc)].max_tokens) for sy, us, sc in jobs]
         cut = [n for _, n in fitted if n]
         if cut:

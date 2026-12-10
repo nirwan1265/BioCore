@@ -46,12 +46,21 @@ out <- file.path(tempdir(), "route_b")
 files <- write_design_package(book, spec, out)
 cat("\nwrote:", paste(basename(files), collapse = ", "), "\n")
 
-sim <- simitall_from_biodes(out)        # needs lme4
+paths <- simitall_from_biodes(out)        # needs lme4; returns the files it wrote, not an object
 cat("\n--- what Simitall simulated ---\n")
-str(sim$data, max.level = 1)
-cat("truth:", paste(names(sim$truth), collapse = ", "), "\n")
+cat("files:", paste(names(paths), collapse = ", "), "\n\n")
+
+d <- utils::read.delim(paths[["metadata"]], check.names = FALSE)
+cat("columns:", paste(names(d), collapse = " | "), "\n")
+print(utils::head(d[, intersect(c("sample_id", "rep", "block", "treatment", "primary_outcome"), names(d))], 8))
+
+tr <- jsonlite::read_json(paths[["truth"]], simplifyVector = TRUE)
+cat("\ntruth:", paste(names(tr), collapse = ", "), "\n")
 
 # The question this script exists to answer: is the simulated outcome a quantity that means anything?
-cat("\nsimulated outcome column:", spec$primary_outcome$name, "\n")
-cat("If that reads as a sentence or a finding rather than a measurable quantity,\n")
-cat("the simulation is well-formed and meaningless, which is the failure to look for.\n")
+# Simitall names the column "primary_outcome"; the label a reader sees is spec$primary_outcome$name,
+# which is what Bioana and every report print as the trait.
+cat("\nthe column is  : primary_outcome\n")
+cat("its label is   :", spec$primary_outcome$name, "\n")
+cat("If that label reads as a sentence or a finding rather than a measurable quantity,\n")
+cat("the simulation is well-formed and the trait it claims to be is meaningless.\n")

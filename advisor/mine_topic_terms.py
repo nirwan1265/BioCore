@@ -140,8 +140,14 @@ def main():
 
     rows = []
     for head, known in sorted(heads.items()):
-        want = [head] + known
-        hit = [i for i, t in enumerate(texts) if any(w in t for w in want)]
+        # whole words only: the table's short synonyms are real ("sla" for specific leaf area, "lai" for leaf
+        # area index) and a plain substring test found them inside "translation" and "explained", so every
+        # ribosome paper joined the specific-leaf-area topic and brought its vocabulary with it
+        try:
+            want = re.compile("|".join(r"\b" + re.escape(w) + r"\b" for w in [head] + known))
+        except re.error:
+            continue
+        hit = [i for i, t in enumerate(texts) if want.search(t)]
         if len(hit) < a.min_count:
             continue
         inside = collections.Counter()

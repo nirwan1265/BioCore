@@ -6,6 +6,8 @@
 # good case: a real layout, a real replicate count, a real factor with real levels taken from one paper.
 library(studyforge); library(simitall)
 
+`%||%` <- function(a, b) if (is.null(a)) b else a   # base R only has this from 4.4
+
 question <- "I want to study genes for nutrient uptake in roots of tef under low calcium"
 
 # what draft_fix() in app/R/advisor.R builds from route$draft$fields and $factors
@@ -26,7 +28,9 @@ cat("unit        :", spec$experimental_unit, "\n")
 cat("outcome     :", spec$primary_outcome$name, "\n")
 cat("outcome type:", spec$primary_outcome$type, "\n")
 cat("factors     :", paste(vapply(spec$factors, function(f) f$name, ""), collapse = ", "), "\n")
-cat("model       :", spec$analysis$model, "\n")
+cat("power       : mdd", spec$power$minimum_detectable_difference %||% NA,
+    "| sd", spec$power$residual_sd %||% NA,
+    "| power", spec$power$target_power %||% NA, "\n")
 cat("assumed     :", paste(names(spec$assumptions %||% list()), collapse = ", "), "\n")
 
 out <- file.path(tempdir(), "route_b")

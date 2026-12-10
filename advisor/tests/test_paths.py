@@ -231,6 +231,9 @@ class P(unittest.TestCase):
         self.assertEqual(advise.timepoints("under a 16 h light/8 h dark photoperiod for 2-4 days"), ["2 day", "4 day"])
         self.assertEqual(advise.timepoints("cold stress for 6 h, then 24 h recovery"), ["6 h", "24 h"])
         self.assertEqual(advise.timepoints("sampled at 0, 24 and 48 h"), ["0 h", "24 h", "48 h"])
+        self.assertEqual(advise.timepoints("grown for 14 days, then exposed to 4 C for 2-4 days"), ["2 day", "4 day"])
+        self.assertEqual(advise.timepoints("for cold stress, 14-day old seedlings were moved"), [])
+        self.assertEqual(advise.timepoints("grown for 14 days, then sampled at 0, 24 and 48 h"), ["0 h", "24 h", "48 h"])
 
         # a method template is a study of another topic: it may say how a study is run, never what it reads out
         tby = {"S1": {"outcome": {"measure": "cold tolerance", "verified": True},
@@ -266,6 +269,24 @@ class P(unittest.TestCase):
         self.assertIn("Thin route", advise.evidence_lines(ev)[0])
         # one line short of the four is thin on its own, even with a design behind it
         self.assertIn("fewer than two", advise.route_evidence(dict(full, shape=[1]), {})["thin"][0])
+
+        # a plan step may only cite paths of its own route: the plan never saw the others, and the route's tab
+        # does not list them
+        class Stray(advise.Fake):
+            def run(self, jobs):
+                out = super().run(jobs)
+                for i, (_, _, sc) in enumerate(jobs):
+                    if sc is advise.PLAN_SCHEMA:
+                        d = json.loads(out[i])
+                        for st in d["steps"]:
+                            st["from"] = ["S2"]          # a kept card, but one this route was not written from
+                        out[i] = json.dumps(d)
+                return out
+        st2 = advise.answer_all(qs, two_r, advise.IdfTable(os.path.join(pack, "idf.json")), Stray())[0]
+        for ro in st2["routes"]:
+            allowed = set(ro["sids"]) | set(ro["tids"])
+            for step in ro["plan"]["steps"]:
+                self.assertTrue(set(step["from"]) <= allowed, step)
 
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
@@ -321,7 +342,8 @@ class TestLabDraft(unittest.TestCase):
     def test_times(self):
         self.assertEqual(advise.timepoints("sites from D8.5 to D14.5"), ["D8.5", "D14.5"])
         self.assertEqual(advise.timepoints("sampled at 24 and 48 h"), ["24 h", "48 h"])
-        self.assertEqual(advise.timepoints("grown for 21 days"), ["21 day"])   # one time is not a factor
+        self.assertEqual(advise.timepoints("harvested at 21 days"), ["21 day"])   # one time is not a factor
+        self.assertEqual(advise.timepoints("grown for 21 days"), [])              # that one is the material's age
         # a list carries its unit once at the end, and every time in it counts, not only the last pair
         self.assertEqual(advise.timepoints("sampled at 0, 24 and 48 h"), ["0 h", "24 h", "48 h"])
         self.assertEqual(advise.timepoints("scored at 30, 60, 90 and 120 days after sowing"),

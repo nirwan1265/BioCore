@@ -47,12 +47,14 @@ cat("power       : mdd", spec$power$minimum_detectable_difference %||% NA,
     "| power", spec$power$target_power %||% NA, "\n")
 cat("assumed     :", paste(names(spec$assumptions %||% list()), collapse = ", "), "\n")
 
-# the layout. make_design() takes the treatment names, not the spec, so they come off the spec's first factor.
-ftr <- Filter(function(f) length(unlist(f$levels)), spec$factors)   # make_design needs named levels
-trt <- unlist(ftr[[1]]$levels)
-book <- make_design(spec$design$chosen %||% "rcbd", trt,
-                    reps = as.integer(spec$design$reps %||% 4), seed = 42)
-cat("\n--- the layout ---\n"); print(utils::head(book, 6))
+# The layout. layout_from_spec() is what Biodes itself uses: it reads EVERY factor off the spec, names the levels
+# of one given only a count (line_1 .. line_60), and picks a factorial or split design when more than one factor is
+# randomized. make_design() takes one factor's level names, so a layout built that way has no line column at all
+# and simitall is right to answer "needs_genotype_factor" -- in that layout there is no genotype factor.
+book <- layout_from_spec(spec, seed = 42)
+cat("\n--- the layout ---\n")
+cat(nrow(book), "rows |", paste(names(book), collapse = ", "), "\n")
+print(utils::head(book, 6))
 
 out <- file.path(tempdir(), "route_b")
 files <- write_design_package(book, spec, out)

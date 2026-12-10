@@ -338,7 +338,11 @@ class Teacher:
         self.max_len = max_model_len
         self.llm = LLM(model=str(snap), tokenizer=str(snap), quantization="awq", dtype="float16", max_model_len=max_model_len,
                        max_num_seqs=max_num_seqs, tensor_parallel_size=1, gpu_memory_utilization=0.90, enforce_eager=True,
-                       seed=1265, trust_remote_code=False, generation_config="vllm", structured_outputs_config={"backend": "xgrammar"})
+                       seed=1265, trust_remote_code=False, generation_config="vllm",
+                       # the grammar allows whitespace between JSON tokens unless this is off, and the model loops on
+                       # it: every truncated answer in a 100-question run ended in a run of newlines, at 250, 700 and
+                       # 2600 tokens alike. Forbidding it stops the loop; the budgets only decide what a real answer fits.
+                       structured_outputs_config={"backend": "xgrammar", "disable_any_whitespace": True})
         self._mk = lambda schema, n, temperature=0, seed=1265: SamplingParams(
             temperature=temperature, max_tokens=n, seed=seed, structured_outputs=StructuredOutputsParams(json=schema))
         mk = self._mk

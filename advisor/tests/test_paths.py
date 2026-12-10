@@ -369,6 +369,22 @@ class P(unittest.TestCase):
                 "T3": {"approach": "omics_profiling"}}
         self.assertEqual(len({c["approach"] for t, c in sorted(tmpl.items())[:1]}), 1)
 
+        # what the person already has decides what they can run, before any paper is consulted: a panel has no
+        # cross behind it, so a route whose studies all used an F2 is not a route they can take
+        f2 = {"S1": {"techniques": {"population": {"kind": "f2", "verified": True}}}}
+        self.assertEqual(advise.route_material({"sids": ["S1"]}, f2, "diversity_panel")["differs"], ["f2"])
+        self.assertEqual(advise.route_material({"sids": ["S1"]}, f2, "f2")["differs"], [])
+        self.assertEqual(advise.route_material({"sids": ["S1"]}, f2, "not_stated")["differs"], [])   # nothing said
+        bare = {"S1": {"techniques": {"population": {"kind": "ril"}}}}                               # not verified
+        self.assertEqual(advise.route_material({"sids": ["S1"]}, bare, "diversity_panel")["differs"], [])
+        self.assertIn("f2", advise.material_lines({"material": {"differs": ["f2"]}}, "diversity_panel")[0])
+        self.assertEqual(advise.material_lines({"material": {"differs": []}}, "diversity_panel"), [])
+
+        # a template only carries a worked example within the question's own system
+        want = advise.organism_words(["maize", "Zea mays"])
+        self.assertTrue(advise.organism_match({"organism": {"name": "Zea mays"}}, want))
+        self.assertFalse(advise.organism_match({"organism": {"name": "Mus musculus"}}, want))
+
         # several questions in one run (a reused name once broke the second question)
         two = advise.answer_all(qs * 2, slim, advise.IdfTable(os.path.join(pack, "idf.json")), advise.Fake())
         self.assertEqual(len(two), 2)

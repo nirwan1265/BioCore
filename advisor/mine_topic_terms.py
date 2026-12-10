@@ -54,7 +54,9 @@ def read_heads(rules):
     return out
 
 
-SENT = re.compile(r"[.;:!?]+")
+# brackets and commas break a phrase as a full stop does: papers write "southern corn rust (SCR)" and the
+# acronym was gluing onto the word before it, proposing "rust scr" as a name for the topic
+SENT = re.compile(r"[.;:!?,()\[\]]+")
 
 
 def sentences(text):

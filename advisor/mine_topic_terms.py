@@ -120,7 +120,10 @@ def main():
     grams = lambda ss: {g for s in ss for g in ngrams(s, common, core)}
     # --common has to suit the corpus: these should be function words and the generic words of any paper. If a
     # word of your subject is in here, the list is too long and a real name for the topic is being filtered out.
-    print("filler words (first 25 of %d): %s" % (len(common), ", ".join(w for w, _ in unigram.most_common(25))),
+    shown = [w for w, _ in unigram.most_common(a.common)]
+    print("filler words (%d): %s" % (len(common), ", ".join(shown[:25]) + (" ..." if len(shown) > 25 else "")),
+          file=sys.stderr)
+    print("  next words, which are NOT filler: %s" % ", ".join(w for w, _ in unigram.most_common(a.common + 8)[a.common:]),
           file=sys.stderr)
     base = collections.Counter()
     for ss in toks:

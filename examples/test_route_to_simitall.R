@@ -41,7 +41,7 @@ a <- studyforge_ask(question, fix = fix)
 spec <- a$spec
 cat("\n--- what Biodes made of it ---\n")
 cat("design      :", spec$design$chosen, "| reps:", spec$design$reps, "\n")
-cat("unit        :", spec$experimental_unit, "\n")
+cat("unit        :", spec$experimental_unit, "| organism:", spec$organism %||% "(NOT SET)", "\n")
 cat("outcome     :", spec$primary_outcome$name, "\n")
 cat("outcome type:", spec$primary_outcome$type, "\n")
 cat("factors     :", paste(vapply(spec$factors, function(f) f$name, ""), collapse = ", "), "\n")
@@ -82,7 +82,7 @@ cat("\ntruth:", paste(names(tr), collapse = ", "), "\n")
 
 # 1. is a power claim off this run supportable at all? With no residual SD and no stated effect it is not, and
 #    the outcome is simulated on SD 1 / mean 0 rather than on an invented scale that looks like real units.
-cat("\n--- power basis ---\n")
+cat("\n--- power basis ---  (simitall", as.character(utils::packageVersion("simitall")), ")\n")
 pb <- tr$power_basis
 if (is.null(pb)) cat("  (none: simitall is older than 6e8c960)\n") else {
   cat("  supportable      :", isTRUE(pb$supportable), "| in units:", isTRUE(pb$supportable_in_units), "\n")
@@ -93,7 +93,7 @@ if (is.null(pb)) cat("  (none: simitall is older than 6e8c960)\n") else {
 # 2. the genome the markers were drawn on. Generic unless spec$organism reached simitall.
 cat("\n--- genome ---\n")
 gn <- tr$genetics$genotype_source$genome
-if (is.null(gn)) cat("  (no genetics route ran)\n") else {
+if (is.null(gn)) cat("  (no genome record: simitall is older than 6e8c960, or no genetics route ran)\n") else {
   cat("  organism:", gn$organism %||% "(none given)", "| chromosomes:", gn$n_chromosomes %||% "?",
       "| map:", gn$map_cM %||% "?", "cM\n")
   cat("  source  :", gn$source %||% gn$parameter_source %||% "-", "\n")
@@ -102,7 +102,7 @@ if (is.null(gn)) cat("  (no genetics route ran)\n") else {
 # 3. is the design a sensible one for the genetics route it matched? 60 lines in a fixed interaction is not.
 cat("\n--- design fit ---\n")
 df <- tr$design_fit
-if (is.null(df)) cat("  no issue flagged\n") else cat("  ", df$issue %||% "-", ":", df$note %||% "-", "\n")
+if (is.null(df)) cat("  no issue flagged (or simitall is older than 6e8c960)\n") else cat("  ", df$issue %||% "-", ":", df$note %||% "-", "\n")
 
 # The question this script exists to answer: is the simulated outcome a quantity that means anything?
 # Simitall names the column "primary_outcome"; the label a reader sees is spec$primary_outcome$name,

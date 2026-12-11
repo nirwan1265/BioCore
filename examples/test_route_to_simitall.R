@@ -32,6 +32,9 @@ if (!identical(Sys.getenv("WIRED"), "0")) {
   # v4.32: the germplasm as a factor. simitall recognises a genotype factor by name alone, so without one it
   # answered the genetics routes "needs_genotype_factor". No level names: Biodes makes them (layout_from_spec).
   fix$factors <- c(fix$factors, list(list(name = "line", n_levels = 60L)))
+  # v4.33: simitall keys its genome table (inst/suite/organisms.tsv) on this. Without it a tef question is
+  # mapped on a generic 5-chromosome, 100 kb genome and simitall says so in the genome record.
+  fix[["organism"]] <- "tef"
 }
 
 a <- studyforge_ask(question, fix = fix)
@@ -74,6 +77,32 @@ print(utils::head(d[, intersect(c("sample_id", "rep", "block", "treatment", "pri
 
 tr <- jsonlite::read_json(paths[["truth"]], simplifyVector = TRUE)
 cat("\ntruth:", paste(names(tr), collapse = ", "), "\n")
+
+# --- what simitall 6e8c960 added, and what each one is answering ---
+
+# 1. is a power claim off this run supportable at all? With no residual SD and no stated effect it is not, and
+#    the outcome is simulated on SD 1 / mean 0 rather than on an invented scale that looks like real units.
+cat("\n--- power basis ---\n")
+pb <- tr$power_basis
+if (is.null(pb)) cat("  (none: simitall is older than 6e8c960)\n") else {
+  cat("  supportable      :", isTRUE(pb$supportable), "| in units:", isTRUE(pb$supportable_in_units), "\n")
+  cat("  effect source    :", pb$effect_source %||% "-", "\n")
+  cat("  ", pb$statement %||% "-", "\n")
+}
+
+# 2. the genome the markers were drawn on. Generic unless spec$organism reached simitall.
+cat("\n--- genome ---\n")
+gn <- tr$genetics$genotype_source$genome
+if (is.null(gn)) cat("  (no genetics route ran)\n") else {
+  cat("  organism:", gn$organism %||% "(none given)", "| chromosomes:", gn$n_chromosomes %||% "?",
+      "| map:", gn$map_cM %||% "?", "cM\n")
+  cat("  source  :", gn$source %||% gn$parameter_source %||% "-", "\n")
+}
+
+# 3. is the design a sensible one for the genetics route it matched? 60 lines in a fixed interaction is not.
+cat("\n--- design fit ---\n")
+df <- tr$design_fit
+if (is.null(df)) cat("  no issue flagged\n") else cat("  ", df$issue %||% "-", ":", df$note %||% "-", "\n")
 
 # The question this script exists to answer: is the simulated outcome a quantity that means anything?
 # Simitall names the column "primary_outcome"; the label a reader sees is spec$primary_outcome$name,

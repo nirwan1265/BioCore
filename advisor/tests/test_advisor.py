@@ -126,26 +126,26 @@ def test_route_sim_reads_the_simulators_a_route_asks_for():
     off and a question about genes was simulated as one continuous trait."""
     by = {
         "S1": {"techniques": {
-            "assays": [{"kind": "rnaseq", "verified": True},
-                       {"kind": "genotyping", "verified": True},
-                       {"kind": "imaging", "verified": True}],      # phenotyping: no simulator of its own
-            "analyses": [{"kind": "association", "verified": True}],
+            # no "verified" key: verify_techniques drops an assay whose quote failed, so one that is here is
+            # verified. Only population carries the flag, because it is kept and marked rather than dropped.
+            "assays": [{"kind": "rnaseq"}, {"kind": "genotyping"},
+                       {"kind": "imaging"}],                        # phenotyping: no simulator of its own
+            "analyses": [{"kind": "association"}],
             "population": {"kind": "ril", "verified": True}}},
         "S2": {"techniques": {
-            "assays": [{"kind": "rnaseq", "verified": True},
-                       {"kind": "chip_seq", "verified": False}],    # quote failed: not asked for
+            "assays": [{"kind": "rnaseq"}],
             "analyses": [], "population": {"kind": "ril", "verified": True}}},
     }
     out, src = advise.route_sim(["S1", "S2"], by)
     assert out["assays"] == ["gbs", "gwas", "rnaseq"]
     assert out["population.mating"] == "ril"
     assert src["population.mating"] == ["S1", "S2"]
-    assert "chip_seq" not in out["assays"]
+    assert "imaging" not in str(out["assays"])   # mapped to no simulator, so nothing is asked for
 
 
 def test_route_sim_is_silent_when_the_cards_record_no_simulator():
-    by = {"S1": {"techniques": {"assays": [{"kind": "trait_measurement", "verified": True}],
-                                "analyses": [{"kind": "treatment_effect", "verified": True}],
+    by = {"S1": {"techniques": {"assays": [{"kind": "trait_measurement"}],
+                                "analyses": [{"kind": "treatment_effect"}],
                                 "population": {"kind": "not_applicable", "verified": True}}}}
     out, src = advise.route_sim(["S1"], by)
     assert out == {} and src == {}

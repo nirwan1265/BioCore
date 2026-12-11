@@ -45,8 +45,9 @@ def main():
                     continue
                 total += 1
                 t = c.get("techniques") or {}
-                kinds = [("assay", x.get("kind")) for x in (t.get("assays") or []) if x.get("verified")]
-                kinds += [("analysis", x.get("kind")) for x in (t.get("analyses") or []) if x.get("verified")]
+                # already verified if present: verify_techniques drops the rest (unlike population, kept and marked)
+                kinds = [("assay", x.get("kind")) for x in (t.get("assays") or [])]
+                kinds += [("analysis", x.get("kind")) for x in (t.get("analyses") or [])]
                 pop = t.get("population") or {}
                 if pop.get("verified"):
                     kinds.append(("population", pop.get("kind")))

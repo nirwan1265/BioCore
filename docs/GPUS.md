@@ -26,6 +26,21 @@ Total across all types under `short_gpu` is 24 per user, so cards can be mixed: 
 something slower. Pick on `you get x speed each`, never on speed alone. h200 is also the most expensive by
 billing weight (120, against 70 for `rtx_6000_pro` and 40 for `l40s`).
 
+## Always name the job after its shard
+
+```bash
+sbatch --job-name=card-s$K --gres=gpu:rtx_6000_pro:1 --exclude=gpu42 advisor/paths.slurm
+```
+
+`squeue` then reads `card-s3`, `card-s11` instead of `advisor-` for every job. Without it there is no way to
+tell which shard a pending job will run, which matters because two jobs writing one shard file corrupts it --
+so a queue whose jobs are unlabelled cannot safely be rearranged, only left alone or cancelled whole. The only
+fallback is guessing from which output file was written most recently, and a card job writes every 256 papers
+(about 22 minutes), so recency is ambiguous for anything under half an hour.
+
+`#SBATCH --job-name` cannot read a shell variable -- the directives are parsed before the script runs -- so this
+has to be a command-line flag, like `--gres` below.
+
 ## Picking a card without editing the slurm file
 
 A command-line `--gres` overrides the `#SBATCH --gres` line, so nothing in the repo needs changing:

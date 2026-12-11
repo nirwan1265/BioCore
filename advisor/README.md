@@ -149,7 +149,8 @@ the paper and anything unquoted is dropped.
 
 ```bash
 for K in $(seq 0 15); do
-  STEP=cards SHARD=$K/16 ABSTRACTS=$BASE/advisor_index/abstracts_all_v3.jsonl sbatch --exclude=gpu42 advisor/paths.slurm
+  STEP=cards SHARD=$K/16 ABSTRACTS=$BASE/advisor_index/abstracts_all_v3.jsonl \
+  sbatch --job-name=card-s$K --gres=gpu:rtx_6000_pro:1 --exclude=gpu42 advisor/paths.slurm
 done
 ```
 

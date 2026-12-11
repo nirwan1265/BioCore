@@ -175,3 +175,26 @@ def test_genotype_factor_not_made_from_a_group_size():
     assert advise.genotype_factor(pop, {}) == []
     pop = [("S1", {"kind": "ril", "size": "a RIL population", "quote": "q", "verified": True})]
     assert advise.genotype_factor(pop, {}) == []     # no size recorded
+
+
+def test_draft_carries_the_organism_for_simitalls_genome_table():
+    """simitall keys chromosome count and cM map on spec$organism (inst/suite/organisms.tsv). A spec that reaches
+    it without one falls back to a generic 5-chromosome, 100 kb genome and says so."""
+    by = {"S1": {"organism": {"name": "Eragrostis tef", "verified": True},
+                 "outcome": {"measure": "grain yield", "verified": True},
+                 "techniques": {"layout": {}, "groups": {}, "population": {}}}}
+    route = {"sids": ["S1"], "tids": []}
+    dr = advise.route_draft(route, by, organism=["tef"])
+    assert dr["fields"]["organism"] == "tef"          # the question's own word wins
+
+    # question named none: the study that decides the organism names it too
+    dr = advise.route_draft(route, by, organism=[])
+    assert dr["fields"]["organism"] == "Eragrostis tef"
+    assert dr["sources"]["organism"] == ["S1"]
+
+
+def test_draft_leaves_out_an_organism_no_card_and_no_question_names():
+    by = {"S1": {"organism": {}, "outcome": {"measure": "grain yield", "verified": True},
+                 "techniques": {"layout": {}, "groups": {}, "population": {}}}}
+    dr = advise.route_draft({"sids": ["S1"], "tids": []}, by, organism=[])
+    assert "organism" not in dr["fields"]

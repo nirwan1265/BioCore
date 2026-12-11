@@ -436,6 +436,8 @@ server <- function(input, output, session) {
       msgs <- character()
       sf <- rv$simfix
       apply_sim_spec(rv$dir, sf$spec)
+      bad <- apply_sim_answers(rv$dir, collect_sim_answers(input, rv$dir))
+      if (!is.null(bad)) { showNotification(bad, type = "error", duration = 15); return() }
       msg <- tryCatch(withCallingHandlers(
         { utils::capture.output(simitall_from_biodes(rv$dir, seed = input$seed, n_genes = 1000, effect = sf$args$effect,
                                                      residual_sd = sf$args$residual_sd, interaction_effect = sf$args$interaction_effect,
@@ -664,8 +666,15 @@ server <- function(input, output, session) {
       return(if (is.null(rv$pop)) div(class = "empty-step", "Check the population on the design step, then ",
                                        actionButton("pop_simulate2", "Simulate this population", class = "btn-primary btn-sm"))
              else population_sim_ui(rv$pop))
-    if (rv$step < 2) return(div(class = "empty-step", "Design a study first, then press ", strong("Next: simulate data"),
-                                ". Simitall fills the design with data whose true effects are known."))
+    if (rv$step < 2) {
+      # the design is written but nothing is simulated yet: the one moment the questions can still be answered
+      # before a power number exists to rest on them
+      qui <- if (rv$step >= 1) sim_questions_ui(rv$dir) else NULL
+      return(tagList(
+        div(class = "empty-step", "Design a study first, then press ", strong("Next: simulate data"),
+            ". Simitall fills the design with data whose true effects are known."),
+        if (!is.null(qui)) card(fill = FALSE, card_header("Before simulating"), qui)))
+    }
     ds <- datasets(rv$dir, assays_only = TRUE)
     outcome_written <- any(!is.na(sim_data(rv$dir)$meta$primary_outcome))
     pt <- planted_table(rv$dir)
@@ -683,6 +692,7 @@ server <- function(input, output, session) {
       card(fill = FALSE, card_header("Change the simulation"),
         div("The values Simitall simulated with. Change any of them and simulate again; the chip shows where each came from."),
         div(class = "legend-chips my-2", lapply(c("text", "power", "simdefault", "you"), source_chip)),
+        sim_questions_ui(rv$dir),
         sim_editor_ui(rv$dir, rv$spec, rv$simfix),
         div(class = "d-flex gap-2 mt-3",
             actionButton("apply_sim", "Simulate again with these values", class = "btn-primary"),

@@ -151,7 +151,10 @@ PATH_SCHEMA = {
         "setting": {"enum": SETTINGS},
         "outcome": {"type": "object", "additionalProperties": False,
                     "required": ["measure", "direction", "what", "effect", "quote"],
-                    "properties": {"measure": {"type": "string", "maxLength": 80}, "direction": {"enum": DIRECTIONS},
+                    # 60, not 80: at 80 the reader wrote out every variable it measured and the list was clipped mid-word
+                                   # ("germination rate, germination energy, germination index, vitality index, root le").
+                                   # A single measure fits easily; a list cannot be produced at all.
+                                   "properties": {"measure": {"type": "string", "maxLength": 60}, "direction": {"enum": DIRECTIONS},
                                    "what": {"type": "string", "maxLength": 250},
                                    "effect": EFFECT_SCHEMA, "quote": Q}}},
 }
@@ -197,10 +200,13 @@ SYSTEM = (
     + "; ".join(f"{v} = {d}" for v, d, _ in TECH["analysis"]) + "), with the method and software as written. "
     "name is the technique in the paper's words; each has the exact words that show it; use not_stated, "
     "not_applicable or empty lists when the text does not say. "
-    "outcome: what the study found for its main measure, usually from the abstract. measure is the QUANTITY that "
-    "was measured and nothing else: a noun a researcher could put on a column header (grain yield, root length, "
-    "ion uptake rate, days to flowering). It is never a sentence and never the finding -- 'Ca2+ deficiency "
-    "decreased root Ca' is a finding, and its measure is 'root Ca concentration'. The finding goes in what, with "
+    "outcome: what the study found for its main measure, usually from the abstract. measure is the ONE QUANTITY the "
+    "study is mainly about: a noun a researcher could put on a single column header (grain yield, root length, "
+    "ion uptake rate, days to flowering). Three words is usually enough and more than six is wrong. It is never "
+    "a sentence and never the finding -- 'Ca2+ deficiency decreased root Ca' is a finding, and its measure is "
+    "'root Ca concentration'. It is never a LIST either: a study that measured germination rate, germination "
+    "energy, germination index and vitality index has measure 'germination rate', the one the paper leads with, "
+    "and the rest belong in what. The finding goes in what, with "
     "the direction; direction not_stated if the text gives no result. "
     "effect: how big the difference was and how much it varied, copied from a sentence that reports a result -- "
     "'yield fell 23% (4.82 +/- 0.63 vs 6.26 +/- 0.51 t/ha, n = 4)' gives value 23, basis percent, baseline 6.26, "
@@ -209,7 +215,8 @@ SYSTEM = (
     "concentration (50 mM Tris-HCl, 0.8% agarose) and a plot size are not effects: leave every field empty or "
     "not_stated for those, which is the right answer for most papers. The effect quote is the sentence the "
     "numbers came from, and is empty when there are none. "
-    "Every quote is the shortest exact words (under 200 "
+    "Write every field in English, in the Latin alphabet only, even when a word is easier in another "
+    "language: a measure such as 'root length' is never written 'root\u957f\u5ea6'. Every quote is the shortest exact words (under 200 "
     "characters) copied from the title, abstract or methods given; never write 'not stated' as a quote.")
 
 

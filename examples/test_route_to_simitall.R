@@ -94,9 +94,11 @@ if (is.null(pb)) cat("  (none: simitall is older than 6e8c960)\n") else {
 cat("\n--- genome ---\n")
 gn <- tr$genetics$genotype_source$genome
 if (is.null(gn)) cat("  (no genome record: simitall is older than 6e8c960, or no genetics route ran)\n") else {
-  cat("  organism:", gn$organism %||% "(none given)", "| chromosomes:", gn$n_chromosomes %||% "?",
-      "| map:", gn$map_cM %||% "?", "cM\n")
-  cat("  source  :", gn$source %||% gn$parameter_source %||% "-", "\n")
+  # print whatever simitall put there rather than guessing field names: map_cM was a guess and it was wrong
+  for (k in names(gn)) {
+    v <- gn[[k]]
+    if (length(v) == 1 && !is.list(v)) cat(sprintf("  %-22s %s\n", k, as.character(v)))
+  }
 }
 
 # 3. is the design a sensible one for the genetics route it matched? 60 lines in a fixed interaction is not.

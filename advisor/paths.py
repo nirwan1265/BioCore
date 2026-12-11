@@ -66,6 +66,11 @@ SIM = {(f, v): (links["simitall_field"], links["simitall_value"])
 # every genetics route it matched is reported "needs_genotype_factor" and nothing is simulated for it.
 # Only kinds that also switch a genetics route on: a mouse inbred_strains card records "8 mice per group" in its
 # size, which is a group size and not a count of strains, and read as germplasm it invented an 8-level factor.
+# What a study was analysed for, as one of the 18 ids in Biodes' inst/registry/analysis_goals.json. The spec's
+# analysis.goals and analysis.primary_goal drive what Simitall plants as truth and which engine Bioana picks, and
+# the cards' own analysis vocabulary is that same list of names. enrichment, clustering_or_ordination and other
+# map to no goal and are left out.
+GOAL = {v: links["simitall"] for (f, v), links in LINKS.items() if f == "analysis" and links.get("simitall")}
 GENO = {v: links["genotype_factor"] for (f, v), links in LINKS.items()
         if f == "population" and links.get("genotype_factor") and links.get("simitall_field")}
 

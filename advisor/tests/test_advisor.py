@@ -143,12 +143,33 @@ def test_route_sim_reads_the_simulators_a_route_asks_for():
     assert "imaging" not in str(out["assays"])   # mapped to no simulator, so nothing is asked for
 
 
-def test_route_sim_is_silent_when_the_cards_record_no_simulator():
+def test_route_sim_asks_for_no_simulator_but_still_records_the_goal():
+    """Plain phenotyping needs no simulator of its own -- it is the outcome layer. The goal is separate: it is
+    what Simitall plants as truth and what Bioana fits, and the card records it either way."""
     by = {"S1": {"techniques": {"assays": [{"kind": "trait_measurement"}],
                                 "analyses": [{"kind": "treatment_effect"}],
                                 "population": {"kind": "not_applicable", "verified": True}}}}
     out, src = advise.route_sim(["S1"], by)
+    assert "assays" not in out and "population.mating" not in out
+    assert out["analysis.primary_goal"] == "treatment_effect"
+
+
+def test_route_sim_is_silent_when_the_cards_record_nothing_mappable():
+    by = {"S1": {"techniques": {"assays": [{"kind": "microscopy"}],
+                                "analyses": [{"kind": "enrichment"}],   # maps to no goal
+                                "population": {"kind": "not_applicable", "verified": True}}}}
+    out, src = advise.route_sim(["S1"], by)
     assert out == {} and src == {}
+
+
+def test_the_goal_a_routes_studies_most_often_record_leads():
+    by = {"S1": {"techniques": {"assays": [], "analyses": [{"kind": "association"}], "population": {}}},
+          "S2": {"techniques": {"assays": [], "analyses": [{"kind": "association"},
+                                                           {"kind": "treatment_effect"}], "population": {}}}}
+    out, src = advise.route_sim(["S1", "S2"], by)
+    assert out["analysis.goals"] == ["association", "treatment_effect"]
+    assert out["analysis.primary_goal"] == "association"
+    assert src["analysis.primary_goal"] == ["S1", "S2"]
 
 
 def test_pop_size_reads_the_population_not_the_parents():

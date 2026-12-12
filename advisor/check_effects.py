@@ -106,13 +106,26 @@ def main():
     # measure should now be a column header, not a sentence. The v4 complaint was measures like
     # "Ca2+ deficiency significantly decreased root and shoot Ca, potassium (K), and".
     if measures:
-        longest = sorted(measures, key=len, reverse=True)[:a.show]
         avg = sum(len(m) for m in measures) / len(measures)
-        over = sum(1 for m in measures if len(m) > 70)
-        print(f"\n--- measure: mean {avg:.0f} chars, {over} of {len(measures)} over 70 "
-              f"({100.0 * over / len(measures):.1f}%; v4 clipped sentences lived above 70) ---")
-        for m in longest:
-            print("   ", m)
+        # Length is the wrong test now. maxLength is 60, so a clipped list CANNOT exceed 70 and the old
+        # "over 70" number is guaranteed to read 0.0% whether or not the reader named one quantity. Ask
+        # directly instead: a measure is a column header, so a comma or a trailing conjunction is a list.
+        listish = [m for m in measures if m.count(",") >= 1 or re.search(r"\b(and|plus)$|[,;]$", m)]
+        cut = [m for m in measures if re.search(r"\b(and|or|the|of|in|with|to|a)$|[,;]$", m)]
+        cjk = [m for m in measures if re.search(r"[\u3000-\u9fff\uac00-\ud7af]", m)]
+        pct = lambda xs: f"{len(xs):6d}  {100.0 * len(xs) / len(measures):5.1f}%"
+        print(f"\n--- measure: mean {avg:.0f} chars, {len(measures)} measures ---")
+        print(f"  {'a list (has a comma)':24} {pct(listish)}   <- should be one quantity, a column header")
+        print(f"  {'clipped mid-phrase':24} {pct(cut)}   <- ran into maxLength 60")
+        print(f"  {'non-Latin characters':24} {pct(cjk)}")
+        if listish:
+            print("\n--- measures that are lists ---")
+            for m in sorted(listish, key=len, reverse=True)[:a.show]:
+                print("   ", m)
+        if cjk:
+            print("\n--- measures with non-Latin characters ---")
+            for m in cjk[:a.show]:
+                print("   ", m)
 
 
 if __name__ == "__main__":

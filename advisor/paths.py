@@ -230,6 +230,31 @@ def text_of(paper, abstract, limit=24000):
     return f"Title: {paper['title']}\n\nAbstract: {abstract or '(none)'}\n\nMethods: {methods}"
 
 
+# A measure is a column header: one quantity. Across 42,393 v5 cards 8.1% came back as a list anyway
+# ("gas exchange, photochemical efficiency, relative water...", "milk yield (MY), milk fat percentage (FP)"),
+# and the prompt saying so did not stop it. The non-Latin characters are the same fault, not a separate one:
+# every CJK measure observed was a list that ran out of room at maxLength 60 and switched script to fit more in
+# ("relative water\u5185\u5bb9", "and\u751f\u6b96\u53c2\u6570"). Taking the first item removes both.
+#
+# A comma inside a number or a chemical name is not a list separator, so only a comma followed by a space
+# splits: "1,3-propanediol content" and "2,4-D residue" survive whole.
+_LIST = re.compile(r",\s+|;\s*")
+_TRAIL = re.compile(r"\s*\b(?:and|or|the|of|in|with|to|a|plus)$|\s*[,;:]$", re.I)
+
+
+def one_measure(m):
+    """The first quantity a measure names, with any trailing conjunction removed. Returns it unchanged when it
+    is already one thing."""
+    if not m:
+        return m
+    first = _LIST.split(m.strip(), 1)[0]
+    prev = None
+    while prev != first:                      # "body mass, and" -> "body mass"
+        prev = first
+        first = _TRAIL.sub("", first).strip()
+    return first or m.strip()
+
+
 def verify_effect(effect, source):
     """An effect kept only where the paper really writes it. Its quote must be in the paper, and every number the
     model reported (value, spread, baseline, n_per_group) must appear in that quote: a magnitude nobody wrote is
@@ -272,6 +297,7 @@ def verify(card, source):
     out["steps"] = steps
     v = answer.verified_quote(card["outcome"].get("quote"), source)
     out["outcome"] = dict(card["outcome"], quote=v or card["outcome"].get("quote"), verified=v is not None)
+    out["outcome"]["measure"] = one_measure(card["outcome"].get("measure"))
     if "effect" in card.get("outcome", {}):
         out["outcome"]["effect"] = verify_effect(card["outcome"]["effect"], source)
     if "organism" in card:

@@ -616,3 +616,32 @@ class TestEffect(unittest.TestCase):
         self.assertEqual(set(eff["required"]),
                          {"value", "unit", "basis", "spread", "spread_kind", "n_per_group", "baseline", "quote"})
         self.assertFalse(eff["additionalProperties"])     # xgrammar: the decoder may invent no field
+
+
+class TestOneMeasure(unittest.TestCase):
+    """A measure is a column header. 8.1% of 42,393 v5 cards came back as a list anyway, and every measure with
+    non-Latin characters was a list that ran out of room at maxLength 60 and switched script to fit more in."""
+
+    def test_a_list_gives_its_first_quantity(self):
+        self.assertEqual(paths.one_measure("milk yield (MY), milk fat percentage (FP), milk protein (PP)"),
+                         "milk yield (MY)")
+        self.assertEqual(paths.one_measure("brain size differences, altered baseline brain activity, and"),
+                         "brain size differences")
+
+    def test_the_non_latin_characters_go_with_the_list(self):
+        self.assertEqual(paths.one_measure("gas exchange, photochemical efficiency, relative water内容,"),
+                         "gas exchange")
+        self.assertEqual(paths.one_measure("development, survivorship, body mass, and生殖参数"),
+                         "development")
+
+    def test_a_comma_inside_a_name_is_not_a_separator(self):
+        for m in ("1,3-propanediol content", "2,4-D residue", "1,000-grain weight"):
+            self.assertEqual(paths.one_measure(m), m)
+
+    def test_one_quantity_is_left_alone(self):
+        for m in ("grain yield", "days to anthesis", "root Ca concentration", "specific growth rate (μ)"):
+            self.assertEqual(paths.one_measure(m), m)
+
+    def test_empty_stays_empty(self):
+        self.assertEqual(paths.one_measure(""), "")
+        self.assertIsNone(paths.one_measure(None))
